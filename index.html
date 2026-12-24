@@ -23,7 +23,7 @@ label{font-weight:600}
 input[type=range]{width:100%;height:44px;accent-color:var(--hot);margin:0}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .f{margin-top:18px}.f>label,.f>span{display:block;margin-bottom:6px;font-weight:600}
-small{font-size:14px;opacity:.85}
+small{font-size:14px;opacity:.85}a{color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -43,8 +43,8 @@ h1{font-size:26px;line-height:1.05;margin:0;letter-spacing:-.02em}
 <div id="stage"><canvas id="view" role="img" aria-label="Podgląd panelu 64 na 16 diod"></canvas></div>
 
 <style>
-nav{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;margin:14px 0 4px}
-nav button{padding:8px 2px;grid-column:span 4}nav button:nth-child(-n+4){grid-column:span 3}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:14px 0 4px}
+nav button{padding:8px 0;font-size:15px}
 textarea{width:100%;border:0;border-radius:12px;background:var(--card);padding:12px;font-size:18px;resize:vertical}
 .sw{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
 .sw button,.sw label{min-height:44px;padding:0;border-radius:12px;border:2px solid var(--line);overflow:hidden;position:relative}
@@ -54,7 +54,7 @@ textarea{width:100%;border:0;border-radius:12px;background:var(--card);padding:1
 </style>
 <main class="w">
 <nav role="tablist" aria-label="Co wyświetlić">
-<button role="tab" id="t-text" aria-controls="p-text">Tekst</button><button role="tab" id="t-draw" aria-controls="p-draw">Rysunek</button><button role="tab" id="t-pic" aria-controls="p-pic">Zdjęcie</button><button role="tab" id="t-clock" aria-controls="p-clock">Zegar</button><button role="tab" id="t-time" aria-controls="p-time">Minutnik</button><button role="tab" id="t-song" aria-controls="p-song">Muzyka</button><button role="tab" id="t-ny" aria-controls="p-ny">Sylwester</button>
+<button role="tab" id="t-text" aria-controls="p-text">Tekst</button><button role="tab" id="t-draw" aria-controls="p-draw">Rysunek</button><button role="tab" id="t-pic" aria-controls="p-pic">Zdjęcie</button><button role="tab" id="t-clock" aria-controls="p-clock">Zegar</button><button role="tab" id="t-wx" aria-controls="p-wx">Pogoda</button><button role="tab" id="t-time" aria-controls="p-time">Minutnik</button><button role="tab" id="t-song" aria-controls="p-song">Muzyka</button><button role="tab" id="t-ny" aria-controls="p-ny">Sylwester</button>
 </nav>
 
 <section id="p-text" role="tabpanel" aria-labelledby="t-text">
@@ -97,6 +97,21 @@ textarea{width:100%;border:0;border-radius:12px;background:var(--card);padding:1
  <div class="f"><span>Styl zegara</span><div class="row" id="cstyle"></div></div>
  <div class="f row"><button id="h24" aria-pressed="true">Format 24 h</button></div>
  <p><small>Zegar rysuje i odlicza sam panel, więc wygląda inaczej niż podgląd. Godzinę bierze z telefonu przy wysyłaniu.</small></p>
+</section>
+
+<style>
+#wq{flex:1 1 180px;border:0;border-radius:12px;background:var(--card);padding:10px 12px;min-height:44px;font-size:17px}
+#wplace{font-size:24px;line-height:1.15;margin:18px 0 0}#wnow{min-height:24px;margin:2px 0 10px}#wlist button{display:block;width:100%;text-align:start;margin-top:6px;font-weight:500}#wlist:not(:empty){margin:8px 0}
+</style>
+<section id="p-wx" role="tabpanel" aria-labelledby="t-wx">
+ <h2 id="wplace"></h2><p id="wnow" role="status"></p>
+ <form id="wform" class="row"><input id="wq" type="search" placeholder="Inna miejscowość" aria-label="Inna miejscowość" autocomplete="off" enterkeyhint="search"><button>Szukaj</button></form>
+ <div id="wlist"></div>
+ <div class="row" style="margin-top:8px"><button id="wgeo" type="button">Moja lokalizacja</button></div>
+ <div class="f row"><button id="wclk">Na zmianę z zegarem</button></div>
+ <div class="f"><span>Oprócz temperatury pokaż</span><div class="row" id="winfo"></div></div>
+ <div class="f"><span>Zmiana planszy co</span><div class="row" id="wsec"><button data-v="3">3 s</button><button data-v="5">5 s</button><button data-v="10">10 s</button></div></div>
+ <p><small>Telefon sam odświeża pogodę i godzinę na panelu, więc zostaw tę stronę otwartą, z telefonem przy ładowarce. <span id="wsrc"></span> Źródła: <a href="https://open-meteo.com/">Open-Meteo</a> (powietrze: CAMS), zapasowo <a href="https://api.met.no/">MET Norway</a>, licencja CC BY 4.0.</small></p>
 </section>
 
 <style>
@@ -184,7 +199,7 @@ const FONT={"S":{"!":"5e","\"":"0e000e","#":"147f147f14","$":"042a7f2a10","%":"1
 const W=64,H=16,N=W*H,$=i=>document.getElementById(i),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* ---------- stan zapamiętany w telefonie ---------- */
-const S={tab:'text',txt:'Wesołych Świąt!',tcol:'rainbow',move:'scroll',size:'L',speed:6,tool:'pen',zoom:32,pan:0,dcol:'#ff2020',fit:'crop',pos:50,cont:110,dith:true,cstyle:6,h24:true,bri:60,flip:false,tsec:120,players:2,snd:true,auto:false,kcol:'#ffd400',kmode:'scroll',kauto:true,own:[],lang:'pl',audd:'',rate:2000,chunk:509,lat:1,guard:true,more:false,wish:'Szczęśliwego Nowego Roku!',art:null};
+const S={tab:'text',txt:'Wesołych Świąt!',tcol:'rainbow',move:'scroll',size:'L',speed:6,tool:'pen',zoom:32,pan:0,dcol:'#ff2020',fit:'crop',pos:50,cont:110,dith:true,cstyle:6,h24:true,bri:60,flip:false,tsec:120,players:2,snd:true,auto:false,kcol:'#ffd400',kmode:'scroll',kauto:true,own:[],lang:'pl',audd:'',rate:2000,chunk:509,lat:1,guard:true,more:false,wish:'Szczęśliwego Nowego Roku!',wp:{n:'Warszawa',la:52.23,lo:21.01},wx:['date','feel','rain','air','tom'],wsec:5,wclk:true,wd:null,art:null};
 try{Object.assign(S,JSON.parse(localStorage.getItem('panel-led')||'{}'))}catch{}
 let saveT;const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('panel-led',JSON.stringify(S))}catch{}},300)};
 let art=Uint32Array.from({length:N},(_,i)=>S.art?.[i]|0);
@@ -328,11 +343,12 @@ function build(){
   if(S.tab==='text')fr=textFrames();else if(S.tab==='draw')fr=[{f:art.slice(),ms:1000}];else if(S.tab==='pic'&&pic)fr=picFrames();
   else if(S.tab==='song'&&K.c?.v.length)fr=K.frames||songFrames(K.c,0,0);
   else if(S.tab==='song'){const l=line('Muzyka','M'),f=new Uint32Array(N);l.forEach((c,i)=>{for(let y=0;y<15;y++)if(c[y])f[(y+1)*W+i+(W-l.length>>1)]=S.kcol==='rainbow'?HUES[(i/5|0)%12]:hex(S.kcol)});fr=[{f,ms:1000}]}
+  else if(S.tab==='wx')fr=[{f:wxView(),ms:1000}];
   else if(S.tab==='ny')fr=NY.on?[{f:nyClock(Math.max(1000,NY.T-Date.now())),ms:1000}]:nyLoop();
   else if(S.tab==='time')fr=[{f:timeFrame(T.on?left():S.tsec*1000),ms:1000}];
   else{const f=new Uint32Array(N);if(S.tab==='clock'){const l=digits();l.forEach((c,i)=>{for(let y=0;y<H;y++)if(c[y])f[y*W+i+((W-l.length)>>1)]=0xffffff})}fr=[{f,ms:1000}]}
   show=quant(fr,S.tab==='pic'&&S.dith);fi=0;due=0;foot()}
-function foot(){$('send').disabled=busy||S.tab==='pic'&&!pic||S.tab==='song'&&!K.c?.v.length;$('send').textContent=S.tab==='ny'?NY.on?'Zatrzymaj':'Start odliczania':S.tab==='song'?'Od początku':S.tab!=='time'?'Wyślij':!T.on?'Start':T.paused?'Wznów':S.players>1?'Następny gracz':'Od nowa';
+function foot(){$('send').disabled=busy||S.tab==='pic'&&!pic||S.tab==='song'&&!K.c?.v.length;$('send').textContent=S.tab==='wx'?WX.on?'Zatrzymaj':'Wyślij':S.tab==='ny'?NY.on?'Zatrzymaj':'Start odliczania':S.tab==='song'?'Od początku':S.tab!=='time'?'Wyślij':!T.on?'Start':T.paused?'Wznów':S.players>1?'Następny gracz':'Od nowa';
   $('send').classList.toggle('big',S.tab==='time');$('tctl').hidden=!T.on;$('tpause').disabled=T.paused||T.over;$('tval').textContent=mmss(S.tsec)}
 
 /* ---------- minutnik do gier ---------- */
@@ -348,7 +364,7 @@ function timeFrame(ms,dark){
   return f}
 let audio=null,lock=null,sending=false,lastKey='',lastSec=0,again=null;
 function beep(hz,at=0,len=.12){if(!S.snd||!audio)return;const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+at;o.type='square';o.frequency.value=hz;g.gain.setValueAtTime(.15,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+len)}
-async function awake(){if((T.on||K.on||ear||NY.on)&&!lock&&document.visibilityState==='visible')try{lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null);if(!T.on&&!K.on&&!ear&&!NY.on)lock.release()}catch{}}
+async function awake(){if((T.on||K.on||ear||NY.on||WX.on)&&!lock&&document.visibilityState==='visible')try{lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null);if(!T.on&&!K.on&&!ear&&!NY.on&&!WX.on)lock.release()}catch{}}
 document.addEventListener('visibilitychange',awake);
 const who=()=>S.players>1?`Gracz ${T.p+1}`:'Czas leci';
 function turn(p){clearTimeout(T.auto);Object.assign(T,{on:true,paused:false,over:false,hold:true,ending:false,p:p%S.players,total:S.tsec,left:S.tsec*1000,end:Date.now()+S.tsec*1000,id:T.id+1});lastSec=0;awake();say(who());build();loop()}
@@ -388,7 +404,7 @@ $('tpause').onclick=()=>{T.left=left();T.paused=true;T.hold=false;say('Pauza');f
 $('tre').onclick=()=>turn(T.p);
 $('tend').onclick=()=>{halt();act('Kończę minutnik…',again||(()=>sendGif(gif(quant(textFrames())),()=>{})),'Koniec gry. Panel wrócił do poprzedniej treści.')};
 function timeButton(){
-  nyStop();stopSong();if(!T.on){try{audio||=new AudioContext();audio.resume()}catch{}lastKey='';return act('Łączę z panelem…',async()=>turn(0),who())}
+  nyStop();wxStop();stopSong();if(!T.on){try{audio||=new AudioContext();audio.resume()}catch{}lastKey='';return act('Łączę z panelem…',async()=>turn(0),who())}
   if(T.paused){T.paused=false;T.hold=true;T.id++;foot()}else turn(T.p+1)}
 
 /* ---------- muzyka: teksty w rytmie utworu ---------- */
@@ -469,13 +485,13 @@ function songFrames(c,v,from,mode=K.slow?'page':S.kmode){
   let px=0;while(px<all.length-1&&when(px)<from)px++; // śpiewane słowo stoi blisko lewej krawędzi, reszta to podpowiedź na zapas
   let due=0;for(;px<all.length;px+=3){const next=(when(Math.min(all.length,px+3))-from)*k*1000,ms=Math.max(20,next-due);due+=Math.max(20,Math.round(ms/10)*10);add(draw(new Uint32Array(N),all,10-px),ms)}
   return fr}
-function stopSong(){K.run++;K.on=false;K.want=null;K.clock=K.sent=null;clearTimeout(K.timer);$('kstop').disabled=true;if(!T.on&&!NY.on)lock?.release()}
+function stopSong(){K.run++;K.on=false;K.want=null;K.clock=K.sent=null;clearTimeout(K.timer);$('kstop').disabled=true;if(!T.on&&!NY.on&&!WX.on)lock?.release()}
 /* K.clock: gdzie w zwrotce K.v jest teraz muzyka */
 const beatNow=()=>K.clock?K.clock.beat+(Date.now()-K.clock.at)/1000/spb(K.c):0;
 /* live=true: beat to miejsce, które słychać TERAZ. Panel rusza o wyliczonej chwili, więc tekst trafia w muzykę niezależnie od szybkości łącza. */
 const heavy=(c,v)=>{const n=gif(quant(songFrames(c,v,0))).length/S.rate;return n>6||n>.3*c.bs[v]*spb(c)};
 async function sing(v,beat,live,again2){
-  const c=K.c;if(!c?.v.length)return;nyStop();const asked=Date.now();if(busy){K.want=[v,beat,live,asked];return}
+  const c=K.c;if(!c?.v.length)return;nyStop();wxStop();const asked=Date.now();if(busy){K.want=[v,beat,live,asked];return}
   if(T.on)halt();clearTimeout(K.timer);const run=++K.run;K.on=true;$('kstop').disabled=false;awake();
   let ok=false,late=0;K.slow=false;if(S.kmode==='scroll'&&heavy(c,Math.min(v,c.v.length-1))){K.slow=true;K.next=null}
   await act('Wysyłam tekst…',async()=>{
@@ -661,7 +677,7 @@ async function nySend(kind,id){ // wysyła odcinek tak, by na panelu ruszył zgo
     const g=gif(quant(flip(frames))),spare=plan-Date.now()-g.length/S.rate*1150-300;if(kind==='loop'&&spare>0)await sleep(Math.min(spare,SHOW));if(!NY.on||NY.id!==id)return false;if(!await sendGif(g,p=>$('bar').style.width=Math.min(100,p*100)+'%',plan))throw Error('noack');
     $('bar').style.width=0;NY.seg={frames,at:sentAt+S.lat*1000,loop:kind==='loop'};NY.late=(sentAt-plan)/1000;NY.need=g.length/S.rate*1.15+2;return true})}
 async function nyRun(T,test){
-  stopSong();hush();const id=++NY.id;Object.assign(NY,{on:true,T,test,seg:null,show:null,loop:null,tick:0});awake();foot();build();
+  wxStop();stopSong();hush();const id=++NY.id;Object.assign(NY,{on:true,T,test,seg:null,show:null,loop:null,tick:0});awake();foot();build();
   const mine=()=>NY.on&&NY.id===id,until=async t=>{while(mine()&&Date.now()<t)await sleep(Math.min(400,Math.max(20,t-Date.now())))};
   const tryTo=async(kind,limit)=>{while(mine()&&Date.now()<limit)try{await nySend(kind,id);if(kind!=='loop'&&Math.abs(NY.late)>.35&&mine()&&Date.now()+NY.need*1000<T-11000){log(`Panel ruszył z odchyłką ${NY.late.toFixed(1)} s, wysyłam poprawkę`);say('Wyrównuję zegar panelu…');continue}return true}catch(e){log('Sylwester: '+(e.message||e));if(mine())say('Brak połączenia z panelem, próbuję ponownie…');await sleep(2500)}return false};
   while(mine()&&T-Date.now()>95000){if(await tryTo('part',T-95000)&&mine())say('Odliczanie działa. Zostaw stronę otwartą.');await until(Math.min(Date.now()+300000,T-80000));if(T-Date.now()<=95000)break}
@@ -682,8 +698,111 @@ const nyAudio=()=>{try{audio||=new AudioContext();audio.resume()}catch{}};
 function nyButton(test){nyAudio();if(NY.on&&!test){nyStop();return act('Kończę odliczanie…',again||(()=>sendGif(gif(quant(textFrames())),()=>{})),'Zatrzymano odliczanie.')}
   if(T.on)halt();act('Łączę z panelem…',async()=>{},'Wysyłam odliczanie…').then(()=>{if(live())nyRun(test?Date.now()+75000:nyMid(),!!test)})}
 $('nytest').onclick=()=>{nyStop();nyButton(true)};
-$('nyfire').onclick=()=>{nyStop();stopSong();if(T.on)halt();const fr=nyLoop(),src=S.flip?fr.map(({f,ms})=>({f:f.slice().reverse(),ms})):fr,g=gif(quant(src));again=()=>sendGif(g,()=>{});if(S.tab==='ny'){show={frames:fr,pal:[0]};fi=0;due=0}act('Wysyłam fajerwerki…',async()=>{if(!await sendGif(g,p=>$('bar').style.width=Math.min(100,p*100)+'%'))throw Error('noack')},'Fajerwerki lecą na panelu')};
+$('nyfire').onclick=()=>{nyStop();wxStop();stopSong();if(T.on)halt();const fr=nyLoop(),src=S.flip?fr.map(({f,ms})=>({f:f.slice().reverse(),ms})):fr,g=gif(quant(src));again=()=>sendGif(g,()=>{});if(S.tab==='ny'){show={frames:fr,pal:[0]};fi=0;due=0}act('Wysyłam fajerwerki…',async()=>{if(!await sendGif(g,p=>$('bar').style.width=Math.min(100,p*100)+'%'))throw Error('noack')},'Fajerwerki lecą na panelu')};
 $('wish').value=S.wish;let wt;$('wish').oninput=()=>{S.wish=$('wish').value;save();clearTimeout(wt);wt=setTimeout(()=>{if(!NY.on)build()},500)};
+
+/* ---------- pogoda na zmianę z zegarem ---------- */
+const WX={on:false,id:0,seg:null,dirty:false,load:null,err:''},HR=36e5,p2=n=>String(n).padStart(2,'0'),hm=t=>{const d=new Date(t);return`${d.getHours()}:${p2(d.getMinutes())}`};
+const INFO=[['date','Data'],['feel','Odczuwalna'],['rain','Opady'],['wind','Wiatr'],['air','Jakość powietrza'],['tom','Jutro'],['sun','Wschód i zachód'],['hum','Wilgotność'],['pres','Ciśnienie']];
+const SKYNAME=[[0,'bezchmurnie'],[1,'pogodnie'],[2,'częściowe zachmurzenie'],[3,'pochmurno'],[45,'mgła'],[51,'mżawka'],[61,'deszcz'],[68,'deszcz ze śniegiem'],[71,'śnieg'],[80,'przelotny deszcz'],[85,'przelotny śnieg'],[95,'burza']];
+const skyName=c=>{let n='';for(const[k,v]of SKYNAME)if(c>=k)n=v;return n},snowy=c=>c>=71&&c<=77||c===85||c===86,deg=t=>(Math.round(t)||0)+'°';
+const heat=t=>t<0?0x60a0ff:t<10?0x00d5ff:t<20?0x40e060:t<27?0xffd400:0xff5020;
+function sunTimes(la,lo,when){const r=Math.PI/180,d=new Date(when),n=Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5+2440588-2451545,j=n+.0009-lo/360,M=(357.5291+.98560028*j)%360*r,L=M+(1.9148*Math.sin(M)+.02*Math.sin(2*M)+.0003*Math.sin(3*M)+282.9372)*r,noon=2451545+j+.0053*Math.sin(M)-.0069*Math.sin(2*L),sd=Math.sin(L)*Math.sin(23.44*r),cw=(Math.sin(-.833*r)-Math.sin(la*r)*sd)/(Math.cos(la*r)*Math.sqrt(1-sd*sd));
+  if(Math.abs(cw)>1)return null;const w=Math.acos(cw)/r/360,ms=x=>(x-2440587.5)*864e5;return[ms(noon-w),ms(noon+w)]}
+/* źródła danych → wspólna postać: godziny prognozy i ewentualnie pomiar bieżący */
+const getJ=async u=>{const r=await fetch(u,{signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error(new URL(u).host+' '+r.status);return r.json()};
+const VARS='temperature_2m,apparent_temperature,relative_humidity_2m,pressure_msl,wind_speed_10m,weather_code';
+async function fromOM(la,lo){const j=await getJ(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=${VARS},wind_gusts_10m&hourly=${VARS},precipitation,precipitation_probability&forecast_days=3&timezone=auto&timeformat=unixtime`),h=j.hourly,row=(o,i)=>{const g=k=>i==null?o[k]:o[k][i];return{at:g('time')*1000,t:g('temperature_2m'),feel:g('apparent_temperature'),hum:g('relative_humidity_2m'),pres:g('pressure_msl'),wind:g('wind_speed_10m'),code:g('weather_code')}};
+  return{src:'Open-Meteo',ttl:20*6e4,cur:{...row(j.current),gust:j.current.wind_gusts_10m},hours:h.time.map((_,i)=>({...row(h,i),mm:h.precipitation[i+1]??0,pop:h.precipitation_probability[i+1]??null}))}} // opad podany za minioną godzinę
+const metCode=s=>/thunder/.test(s)?95:/sleet/.test(s)?68:/snow/.test(s)?73:/rain/.test(s)?63:/fog/.test(s)?45:/^clearsky/.test(s)?0:/^fair/.test(s)?1:/^partly/.test(s)?2:3;
+async function fromMET(la,lo){const j=await getJ(`https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=${la}&lon=${lo}`);
+  return{src:'MET Norway',ttl:3*HR,cur:null,hours:j.properties.timeseries.filter(x=>x.data.next_1_hours).map(x=>{const d=x.data.instant.details,n=x.data.next_1_hours;return{at:Date.parse(x.time),t:d.air_temperature,feel:d.apparent_air_temperature??d.air_temperature,hum:d.relative_humidity,pres:d.air_pressure_at_sea_level,wind:d.wind_speed*3.6,code:metCode(n.summary.symbol_code),mm:n.details.precipitation_amount??0,pop:null}})}}
+const wxKey=()=>S.wp.la+','+S.wp.lo,wxHas=()=>S.wd?.key===wxKey()&&S.wd.hours.some(h=>h.at+HR>Date.now());
+function wxLoad(){ // pobiera tylko wtedy, gdy dane są stare; błąd nie kasuje poprzednich
+  if(wxHas()&&Date.now()-S.wd.at<S.wd.ttl)return Promise.resolve(true);if(WX.load?.key===wxKey())return WX.load.p;if(WX.wait>Date.now()&&WX.waitKey===wxKey())return Promise.resolve(wxHas());
+  const key=wxKey(),{la,lo}=S.wp,p=(async()=>{let d=null;WX.err='';wxUI();
+    for(const f of[fromOM,fromMET])try{d=await f(la,lo);if(d.hours.length)break;d=null}catch(e){log('Pogoda: '+(e.message||e))}
+    if(d&&key===wxKey()){d.aqi=null;try{const a=(await getJ(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${la}&longitude=${lo}&current=european_aqi`)).current.european_aqi;if(Number.isFinite(a))d.aqi=a}catch(e){log('Powietrze: '+(e.message||e))}
+      if(key===wxKey()){S.wd={...d,key,at:Date.now()};save();log('Pogoda z '+d.src);WX.dirty=true}}
+    if(!d){WX.err='Nie udało się pobrać pogody. Sprawdź internet w telefonie.';WX.wait=Date.now()+6e4;WX.waitKey=key}
+    if(WX.load?.key===key)WX.load=null;wxUI();return wxHas()})();
+  WX.load={key,p};wxUI();return p}
+const wxNow=t=>{const d=S.wd;if(d.cur&&Math.abs(t-d.cur.at)<45*6e4)return d.cur;return d.hours.reduce((a,h)=>Math.abs(h.at-t)<Math.abs(a.at-t)?h:a)};
+/* obrazki 16 × 16 */
+function skyIcon(f,code,day,x0){const dot=(x,y,c)=>{if(x>=0&&x<16&&y>=0&&y<H)f[y*W+x0+x]=c},disc=(cx,cy,r,c)=>{for(let y=0;y<H;y++)for(let x=0;x<16;x++)if((x-cx)**2+(y-cy)**2<=r*r)dot(x,y,c)};
+  const orb=(cx,cy,r)=>{if(day){disc(cx,cy,r,0xffd400);for(let k=0;k<8;k++){const a=k*Math.PI/4;for(let q=r+2;q<r+4;q++)dot(Math.round(cx+q*Math.cos(a)-.01),Math.round(cy+q*Math.sin(a)-.01),0xff9000)}}else{disc(cx,cy,r+1.6,0xffe9a0);disc(cx+r*.75,cy-r*.45,r+.9,0)}};
+  const cloud=(y,c)=>{disc(5,y+5,2.9,c);disc(9.5,y+3.5,3.7,c);disc(12.5,y+5.5,2.4,c);for(let x=4;x<14;x++)for(let q=6;q<8;q++)dot(x,y+q,c)};
+  if(code<=1)return orb(7.5,7.5,3.6);
+  if(code===2){orb(5,5,2.6);disc(9.5,9,4.7,0);disc(5,11,3.8,0);return cloud(6,0xc0c8d8)}
+  if(code===3)return cloud(4,0xc0c8d8);
+  if(code<50){for(let k=0;k<5;k++)for(let x=(k%2)*2;x<14+(k%2)*2;x++)dot(x,2+k*3,k%2?0x707c90:0xc0c8d8);return}
+  cloud(0,0xc0c8d8);
+  if(code>=95){for(const[x,y]of[[9,8],[8,9],[7,10],[6,11],[7,11],[8,11],[9,11],[8,12],[7,13],[6,14]]){dot(x,y,0xffd400);dot(x+1,y,0xffd400)}return}
+  const flake=(x,y)=>{dot(x,y,0xffffff);dot(x-1,y+1,0xffffff);dot(x+1,y+1,0xffffff);dot(x,y+2,0xffffff)},drop=(x,y,n=3)=>{for(let k=0;k<n;k++)dot(x-(k>1?1:0),y+k,0x20a0ff)};
+  if(snowy(code)){flake(3,9);flake(8,12);flake(12,9)}else if(code===68||code===66||code===67){drop(4,9);flake(8,12);drop(13,9)}else if(code<60)for(const[x,y]of[[4,10],[8,12],[12,10]])drop(x,y,2);else for(const[x,y]of[[3,9],[7,9],[11,9],[5,13],[9,13],[13,13]])drop(x,y)}
+const mid=(f,l,c,y=0,x0=0)=>put(f,l,x0+((W-x0-l.length)>>1),c,y),fitS=(...t)=>{for(const x of t){const l=line(x,'S');if(l.length<=W)return l}return line(t.at(-1),'S').slice(0,W)};
+const LAB=0xffb060,two=(a,b,c=0xffffff)=>{const f=new Uint32Array(N);mid(f,Array.isArray(a)?fitS(...a):fitS(a),LAB);mid(f,Array.isArray(b)?fitS(...b):fitS(b),c,8);return f};
+const wxClock=t=>{const f=new Uint32Array(N),d=new Date(t);mid(f,timeCols(`${S.h24?d.getHours():d.getHours()%12||12}:${p2(d.getMinutes())}`,'L'),0xffffff);return f};
+const isDay=t=>{const s=sunTimes(S.wp.la,S.wp.lo,t);return s?t>=s[0]&&t<s[1]:Math.cos((new Date(t).getMonth()+.5)/6*Math.PI)*S.wp.la<0};
+const AIR=[[20,'dobre',0x18c040],[40,'niezłe',0x40e060],[60,'średnie',0xffd400],[80,'złe',0xff7a00],[100,'b. złe',0xff2020],[1e9,'fatalne',0xff30b0]];
+const wxPages={
+  now(t,old){const f=new Uint32Array(N),n=wxNow(t),c=heat(Math.round(n.t));skyIcon(f,n.code,isDay(t),0);if(old){mid(f,line(deg(n.t),'S'),c,0,17);mid(f,line('z '+hm(t),'S'),LAB,8,17)}else mid(f,line(deg(n.t),'L'),c,0,17);return f},
+  date(t){const d=new Date(t),w=k=>d.toLocaleDateString('pl',{weekday:k}),m=k=>d.toLocaleDateString('pl',{day:'numeric',month:k});return two([w('long'),w('short')],[m('long'),m('short')])},
+  feel(t){const n=wxNow(t);return two('odczuwalna',deg(n.feel),heat(Math.round(n.feel)))},
+  rain(t){const h=S.wd.hours.filter(x=>x.at+HR>t&&x.at<t+12*HR),wet=x=>x.mm>=.1&&(x.pop==null||x.pop>=30),i=h.findIndex(wet);if(i<0)return two('bez opadów','przez 12 h',0x40e060);
+    const k=h[i].code,n=snowy(k)?'śnieg':k===68||k===66||k===67?'d. ze śn.':'deszcz',c=snowy(k)?0xffffff:0x20a0ff;if(i)return two(n,'od '+hm(h[i].at),c);let e=0;while(e<h.length&&wet(h[e]))e++;return two(n,e<h.length?'do '+hm(h[e].at):'cały czas',c)},
+  wind(t){const n=wxNow(t);return n.gust>=n.wind+15?two('wiatr '+Math.round(n.wind),'porywy '+Math.round(n.gust),n.gust>=60?0xff2020:0xffffff):two('wiatr',Math.round(n.wind)+' km/h')},
+  air(){const a=S.wd.aqi;if(a==null)return null;const[,n,c]=AIR.find(x=>a<=x[0]);return two('powietrze',n,c)},
+  tom(t){const d=new Date(t);d.setHours(24,0,0,0);const a=d.getTime();d.setHours(24);const h=S.wd.hours.filter(x=>x.at>=a&&x.at<d.getTime());if(h.length<12)return null;const f=new Uint32Array(N),v=h.map(x=>x.t),lo=Math.round(Math.min(...v))||0,hi=Math.round(Math.max(...v))||0,noon=h.reduce((b,x)=>Math.abs(x.at-a-13*HR)<Math.abs(b.at-a-13*HR)?x:b);
+    skyIcon(f,noon.code,true,0);mid(f,line('jutro','S'),LAB,0,17);mid(f,line(lo===hi?hi+'°':`${lo}/${hi}°`,'S'),heat(hi),8,17);return f},
+  sun(t){const s=sunTimes(S.wp.la,S.wp.lo,t);return s&&two('słońce',[`${hm(s[0])} - ${hm(s[1])}`,`${hm(s[0])}-${hm(s[1])}`],0xffd400)},
+  hum(t){return two('wilgotność',Math.round(wxNow(t).hum)+'%')},
+  pres(t){return two('ciśnienie',Math.round(wxNow(t).pres)+' hPa')}};
+/* kolejne plansze od chwili t0; z zegarem: godzina między każdą planszą, zmienia się równo z minutą */
+function wxFrames(t0,len){const fr=[],step=S.wsec*1000,keys=['now',...INFO.map(x=>x[0]).filter(k=>S.wx.includes(k))].filter(k=>wxPages[k](t0)),end=t0+len;let t=t0,i=0;const add=(f,ms)=>{const q=fr.at(-1);if(q&&q.f.every((v,k)=>v===f[k]))q.ms+=ms;else fr.push({f,ms})};
+  if(!S.wclk){for(const k of keys)add(wxPages[k](t0),step);return fr}
+  while(t<end){let left=step;while(left>0){const ms=Math.min(left,6e4-t%6e4);add(wxClock(t),ms);t+=ms;left-=ms}
+    add(wxPages[keys[i++%keys.length]](t)||wxPages.now(t),step);t+=step}
+  return fr}
+const wxTail=t=>Array.from({length:24},()=>({f:wxPages.now(t,true),ms:3e5})); // gdy telefon zniknie: pogoda z godziną zamiast błędnego zegara
+async function wxSend(id){return queue(async()=>{
+  if(!WX.on||WX.id!==id)return;if(!live()){say('Łączę z panelem…');await connect()}
+  const flip=fr=>S.flip?fr.map(({f,ms})=>({f:f.slice().reverse(),ms})):fr,cap=Math.min(24000,S.rate*12),b0=Date.now();let mins=30,g,frames,plan=0;WX.dirty=false;
+  if(S.wclk){const mk=t=>{const a=wxFrames(t,mins*6e4);return[...a,...wxTail(t)]};
+    let size=gif(quant(flip(mk(Date.now())))).length;if(size>cap){mins=Math.max(4,Math.floor(mins*cap/size));size=gif(quant(flip(mk(Date.now())))).length}
+    plan=Date.now()+(Date.now()-b0)*1.2+size/S.rate*1150+300;frames=mk(plan+S.lat*1000)}
+  else frames=wxFrames(Date.now());
+  g=gif(quant(flip(frames)));if(!await sendGif(g,p=>$('bar').style.width=Math.min(100,p*100)+'%',plan||undefined))throw Error('noack');
+  $('bar').style.width=0;WX.seg={frames,at:sentAt+S.lat*1000};WX.next=S.wclk?sentAt+mins*6e4*.65:Infinity;WX.sent=S.wd.at})}
+async function wxRun(){
+  stopSong();hush();const id=++WX.id;Object.assign(WX,{on:true,seg:null,dirty:false});awake();foot();const mine=()=>WX.on&&WX.id===id;let fail=0;
+  while(mine()){
+    if(!await wxLoad()){if(mine())say(WX.err||'Czekam na dane pogodowe…');await sleep(5000);continue}
+    if(!mine())return;
+    try{if(!fail&&!WX.seg)say('Wysyłam pogodę…');await wxSend(id);fail=0;if(mine())say('Pogoda działa. Zostaw stronę otwartą.')}
+    catch(e){log('Pogoda: '+(e.message||e));$('bar').style.width=0;if(!mine())return;say('Brak połączenia z panelem, próbuję ponownie…');await sleep(Math.min(3e4,3000*++fail));continue}
+    let quiet=0;while(mine()&&Date.now()<WX.next){await sleep(500);if(Date.now()-S.wd.at>=S.wd.ttl||!wxHas())wxLoad();if(WX.dirty){if(++quiet>2)break}else quiet=0}}}
+function wxStop(){if(!WX.on)return;WX.on=false;WX.id++;WX.seg=null;if(!T.on&&!K.on&&!NY.on)lock?.release();foot()}
+const wxAgain=async()=>{setTimeout(wxRun,0)};
+function wxButton(){if(WX.on){wxStop();return say('Zatrzymano odświeżanie. Panel jeszcze pokazuje ostatnią pogodę.')}
+  nyStop();if(T.on)halt();again=wxAgain;act('Łączę z panelem…',async()=>{},'Pobieram pogodę…').then(()=>{if(live())wxRun()})}
+const wxTouch=()=>{WX.dirty=true;save();wxUI()};
+function wxUI(){const ok=wxHas(),n=ok&&wxNow(Date.now());$('wplace').textContent=S.wp.n;$('wnow').textContent=ok?`${deg(n.t)}, ${skyName(n.code)}`:WX.load?'Pobieram pogodę…':WX.err||'';$('wsrc').textContent=ok?`Dane: ${S.wd.src}, pobrane o ${hm(S.wd.at)}.`:'';
+  $('winfo').querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-pressed',S.wx.includes(b.dataset.k)))}
+$('winfo').innerHTML=INFO.map(([k,n])=>`<button data-k="${k}">${n}</button>`).join('');
+$('winfo').onclick=e=>{const k=e.target.dataset?.k;if(!k)return;S.wx=S.wx.includes(k)?S.wx.filter(x=>x!==k):[...S.wx,k];wxTouch()};
+const wxPlace=(n,la,lo)=>{S.wp={n,la:Math.round(la*100)/100,lo:Math.round(lo*100)/100};$('wlist').replaceChildren();$('wq').value='';WX.err='';wxTouch();wxLoad()};
+$('wform').onsubmit=async e=>{e.preventDefault();const q=$('wq').value.trim();if(q.length<2)return;$('wq').blur();$('wlist').textContent='Szukam…';
+  try{const r=(await getJ('https://geocoding-api.open-meteo.com/v1/search?'+new URLSearchParams({name:q,count:6,language:'pl',format:'json'}))).results||[];if(!r.length)$('wlist').textContent='Nie znam takiego miejsca. Sprawdź pisownię.';else $('wlist').replaceChildren(...r.map(x=>btn([x.name,x.admin1?.replace('Województwo ','woj. '),x.country_code!=='PL'&&x.country].filter(Boolean).join(', '),()=>wxPlace(x.name,x.latitude,x.longitude))))}
+  catch(x){log('Miejsca: '+(x.message||x));$('wlist').textContent='Nie udało się wyszukać. Sprawdź internet i spróbuj ponownie.'}};
+$('wgeo').onclick=()=>{if(!navigator.geolocation)return say('Przeglądarka nie podaje lokalizacji. Wpisz miejscowość.');say('Sprawdzam lokalizację…');navigator.geolocation.getCurrentPosition(p=>{wxPlace('Moja okolica',p.coords.latitude,p.coords.longitude);say('Lokalizacja ustawiona')},e=>{log('Lokalizacja: '+e.message);say(e.code===1?'Brak zgody na lokalizację. Wpisz miejscowość albo zezwól w ustawieniach strony.':'Telefon nie podał lokalizacji. Wpisz miejscowość.')},{timeout:15000,maximumAge:6e5})};
+/* podgląd: to samo, co w tej chwili na panelu, a przed wysłaniem bieżąca kolejka plansz */
+let wxP=null;
+function wxView(){const t=Date.now();if(!wxHas()){const f=new Uint32Array(N);mid(f,line('Pogoda','M'),0xffffff,1);return f}
+  const g=WX.seg&&t>=WX.seg.at?WX.seg:(()=>{const k=[S.wclk,S.wsec,S.wx,S.wd.at,S.wp,S.h24].join('|')+S.wx;if(!wxP||wxP.k!==k||S.wclk&&t>wxP.at+wxP.len)wxP={k,at:t,len:3e5,frames:wxFrames(t,3e5)};return wxP})();
+  const tot=g.tot||=g.frames.reduce((a,x)=>a+x.ms,0);let r=(t-g.at)%tot,i=0;while(i<g.frames.length-1&&r>=g.frames[i].ms)r-=g.frames[i++].ms;return g.frames[i].f}
+setInterval(()=>{if(S.tab!=='wx')return;const f=wxView();if(f!==show.frames[0].f){show={frames:[{f,ms:1000}],pal:[0]};fi=0;paint()}},200);
+setInterval(()=>{if(S.tab==='wx'&&document.visibilityState==='visible')wxLoad()},6e4);
 
 const cv=$('view'),cx=cv.getContext('2d');
 function paint(){
@@ -733,16 +852,16 @@ function swatches(id,key,extra,fn){const b=$(id);b.innerHTML=extra+COL.map(([c,n
   b.addEventListener('click',e=>{const c=e.target.dataset?.c;if(c){S[key]=c;up();save();fn()}});inp.addEventListener('input',()=>{S[key]=inp.value;up();save();fn()});up()}
 swatches('tcol','tcol','<button role="radio" data-c="rainbow" aria-label="tęcza" style="background:linear-gradient(90deg,#f22,#fd0,#1c4,#0df,#25f,#f3b)"></button>',build);
 swatches('dcol','dcol','',()=>{if(S.tool==='rub'){S.tool='pen';$('tool').querySelectorAll('[data-v]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v==='pen'))}});
-const TABS=['text','draw','pic','clock','time','song','ny'];
-function tab(t){S.tab=t;save();for(const k of TABS){$('p-'+k).hidden=k!==t;$('t-'+k).setAttribute('aria-selected',k===t);$('t-'+k).tabIndex=k===t?0:-1}build();drawEdit()}
-TABS.forEach((k,i)=>{$('t-'+k).onclick=()=>tab(k);$('t-'+k).onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:6}[e.key];if(d){const n=TABS[(i+d)%7];tab(n);$('t-'+n).focus()}}});
+const TABS=['text','draw','pic','clock','wx','time','song','ny'];
+function tab(t){S.tab=t;save();for(const k of TABS){$('p-'+k).hidden=k!==t;$('t-'+k).setAttribute('aria-selected',k===t);$('t-'+k).tabIndex=k===t?0:-1}if(t==='wx'){wxUI();wxLoad()}build();drawEdit()}
+TABS.forEach((k,i)=>{$('t-'+k).onclick=()=>tab(k);$('t-'+k).onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:TABS.length-1}[e.key];if(d){const n=TABS[(i+d)%TABS.length];tab(n);$('t-'+n).focus()}}});
 $('txt').value=S.txt;$('txt').oninput=()=>{S.txt=$('txt').value;save();build()};
 const spf=()=>{$('spf').hidden=S.move==='still';build()};pick('move','move',spf);pick('size','size',build);slide('speed','speed',build);
 pick('tool','tool');const zoom=()=>{$('pan').max=W-S.zoom;S.pan=Math.min(S.pan,W-S.zoom);$('pan').value=S.pan;$('panf').hidden=S.zoom===64;drawEdit()};pick('zoom','zoom',zoom);$('pan').oninput=()=>{S.pan=+$('pan').value;save();drawEdit()};
 $('pic').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await loadPic(f);build()}catch(x){log('Obraz: '+x.message);say('Nie umiem otworzyć tego pliku. Spróbuj JPG, PNG lub GIF.')}};
 const fit=()=>{$('posf').hidden=S.fit!=='crop';build()};pick('fit','fit',fit);slide('pos','pos',build);slide('cont','cont',build);flag('dith','dith');
 $('todraw').onclick=()=>{mark();art=show.frames[0].f.slice();S.art=[...art];tab('draw')};
-$('cstyle').innerHTML=['Postać','Klepsydra','Żaba','Dzwonek','Dinozaur','Klocki','Tęcza','Tarcza'].map((n,i)=>`<button data-v="${i+1}">${n}</button>`).join('');pick('cstyle','cstyle');flag('h24','h24');pick('tsec','tsec',build);pick('players','players',()=>{T.p%=S.players;build()});flag('snd','snd');$('nysnd').onclick=()=>{$('snd').click();nysnd()};const nysnd=()=>$('nysnd').setAttribute('aria-pressed',S.snd);nysnd();$('snd').addEventListener('click',nysnd);flag('auto','auto');flag('flip','flip');
+$('cstyle').innerHTML=['Postać','Klepsydra','Żaba','Dzwonek','Dinozaur','Klocki','Tęcza','Tarcza'].map((n,i)=>`<button data-v="${i+1}">${n}</button>`).join('');pick('cstyle','cstyle');flag('h24','h24');pick('tsec','tsec',build);pick('players','players',()=>{T.p%=S.players;build()});flag('snd','snd');$('nysnd').onclick=()=>{$('snd').click();nysnd()};const nysnd=()=>$('nysnd').setAttribute('aria-pressed',S.snd);nysnd();$('snd').addEventListener('click',nysnd);flag('auto','auto');flag('flip','flip');$('flip').addEventListener('click',()=>WX.dirty=true);$('h24').addEventListener('click',()=>WX.dirty=true);flag('wclk','wclk');$('wclk').addEventListener('click',wxTouch);pick('wsec','wsec',wxTouch);
 
 swatches('kcol','kcol','<button role="radio" data-c="rainbow" aria-label="tęcza" style="background:linear-gradient(90deg,#f22,#fd0,#1c4,#0df,#25f,#f3b)"></button>',()=>{K.frames=null;build()});pick('kmode','kmode',resing);pick('klang','lang',listUI);flag('kauto','kauto');flag('guard','guard');flag('more','more');listUI();
 const say=t=>$('msg').textContent=t;
@@ -756,9 +875,9 @@ function why(e){const m=e?.message||'',n=e?.name;
 async function act(start,fn,ok){if(busy)return;busy=true;foot();say(start);
   try{await queue(async()=>{if(!live())say('Łączę z panelem…');await connect();await fn()});say(ok)}catch(e){log('Błąd: '+(e.name||'')+' '+(e.message||e));say(why(e))}
   busy=false;$('bar').style.width=0;foot();showCon();if(K.want){const[v,b,l,at]=K.want;K.want=null;sing(v,l?b+(Date.now()-at)/1000/spb(K.c):b,l)}}
-$('con').onclick=()=>{if(live()){if(T.on)halt();dev.gatt.disconnect();say('Rozłączono. Panel dalej wyświetla ostatnią treść.')}else act('Łączę z panelem…',async()=>{},'Połączono z panelem')};
+$('con').onclick=()=>{if(live()){if(T.on)halt();nyStop();wxStop();stopSong();dev.gatt.disconnect();say('Rozłączono. Panel dalej wyświetla ostatnią treść.')}else act('Łączę z panelem…',async()=>{},'Połączono z panelem')};
 $('send').onclick=()=>{
-  if(S.tab==='time')return timeButton();if(S.tab==='ny')return nyButton();nyStop();
+  if(S.tab==='time')return timeButton();if(S.tab==='wx')return wxButton();if(S.tab==='ny')return nyButton();nyStop();wxStop();
   if(T.on)halt();if(S.tab==='song')return sing(0,0,!!K.c.timed);stopSong();
   if(S.tab==='clock'){const style=S.cstyle,h24=S.h24?1:0;return act('Ustawiam zegar…',again=async()=>{const t=new Date();await clockSync();const r=await cmd([11,0,6,1,style,h24,0,t.getFullYear()%100,t.getMonth()+1,t.getDate(),t.getDay()||7]);if(!r||r[4]!==1)throw Error('noack')},'Zegar działa na panelu')}
   const src=S.flip?{pal:show.pal,frames:show.frames.map(({f,ms})=>({f:f.slice().reverse(),ms}))}:show,g=gif(src);
@@ -770,7 +889,7 @@ const bv=()=>$('briv').textContent=S.bri+'%';let bt;bv();slide('bri','bri',()=>{
 $('copy').onclick=async()=>{const t=navigator.userAgent+'\n'+logs.join('\n');try{await navigator.clipboard.writeText(t);$('copy').textContent='Skopiowano'}catch{$('copy').textContent='Zaznacz tekst poniżej i skopiuj'}setTimeout(()=>$('copy').textContent='Kopiuj dziennik',2500)};
 const warn=!navigator.bluetooth?'Ta przeglądarka nie łączy stron z Bluetooth. Użyj Chrome na Androidzie.':self!==top?'W tym oknie Bluetooth nie działa. Otwórz stronę bezpośrednio w Chrome.':'';
 if(warn){$('warn').hidden=false;$('warn').firstElementChild.textContent=warn}
-self.__test={gif:()=>gif(show),show:()=>show,K,beatNow,find,timed,songFrames,S,NY,nyClock,timeFrame};
+self.__test={gif:()=>gif(show),show:()=>show,K,beatNow,find,timed,songFrames,S,NY,nyClock,timeFrame,WX,wxPages,wxFrames,sunTimes,skyIcon,wxStop};
 spf();fit();zoom();tab(TABS.includes(S.tab)?S.tab:'text');requestAnimationFrame(tick);
 }
 </script>
