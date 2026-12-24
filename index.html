@@ -43,8 +43,8 @@ h1{font-size:26px;line-height:1.05;margin:0;letter-spacing:-.02em}
 <div id="stage"><canvas id="view" role="img" aria-label="Podgląd panelu 64 na 16 diod"></canvas></div>
 
 <style>
-nav{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:14px 0 4px}
-nav button{padding:8px 2px;grid-column:span 2}
+nav{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;margin:14px 0 4px}
+nav button{padding:8px 2px;grid-column:span 4}nav button:nth-child(-n+4){grid-column:span 3}
 textarea{width:100%;border:0;border-radius:12px;background:var(--card);padding:12px;font-size:18px;resize:vertical}
 .sw{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
 .sw button,.sw label{min-height:44px;padding:0;border-radius:12px;border:2px solid var(--line);overflow:hidden;position:relative}
@@ -54,7 +54,7 @@ textarea{width:100%;border:0;border-radius:12px;background:var(--card);padding:1
 </style>
 <main class="w">
 <nav role="tablist" aria-label="Co wyświetlić">
-<button role="tab" id="t-text" aria-controls="p-text">Tekst</button><button role="tab" id="t-draw" aria-controls="p-draw">Rysunek</button><button role="tab" id="t-pic" aria-controls="p-pic">Zdjęcie</button><button role="tab" id="t-clock" aria-controls="p-clock">Zegar</button><button role="tab" id="t-time" aria-controls="p-time">Minutnik</button><button role="tab" id="t-song" aria-controls="p-song">Muzyka</button>
+<button role="tab" id="t-text" aria-controls="p-text">Tekst</button><button role="tab" id="t-draw" aria-controls="p-draw">Rysunek</button><button role="tab" id="t-pic" aria-controls="p-pic">Zdjęcie</button><button role="tab" id="t-clock" aria-controls="p-clock">Zegar</button><button role="tab" id="t-time" aria-controls="p-time">Minutnik</button><button role="tab" id="t-song" aria-controls="p-song">Muzyka</button><button role="tab" id="t-ny" aria-controls="p-ny">Sylwester</button>
 </nav>
 
 <section id="p-text" role="tabpanel" aria-labelledby="t-text">
@@ -147,6 +147,18 @@ h2{font-size:24px;line-height:1.15;margin:0}h3{font-size:16px;margin:18px 0 6px}
 </section>
 
 <style>
+#nyleft{display:block;font-size:40px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+#wish{width:100%;border:0;border-radius:12px;background:var(--card);padding:10px 12px;min-height:44px;font-size:17px}
+</style>
+<section id="p-ny" role="tabpanel" aria-labelledby="t-ny">
+ <div class="f"><span>Do północy w Nowy Rok</span><output id="nyleft"></output></div>
+ <div class="f"><label for="wish">Życzenia po północy</label><input id="wish" maxlength="60" autocomplete="off"></div>
+ <div class="f row"><button id="nytest">Próba: północ za minutę</button><button id="nyfire">Same fajerwerki</button></div>
+ <div class="f row"><button id="nysnd">Dźwięk w telefonie</button></div>
+ <p><small>Czas bierze z zegara telefonu. Uruchom odliczanie w sylwestrowy wieczór i zostaw tę stronę otwartą, z telefonem przy ładowarce.</small></p>
+</section>
+
+<style>
 #set{margin-top:28px;padding-top:6px;border-top:2px solid var(--line)}
 pre{font:13px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);padding:12px;border-radius:12px;max-height:300px;overflow-y:auto}
 summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
@@ -172,7 +184,7 @@ const FONT={"S":{"!":"5e","\"":"0e000e","#":"147f147f14","$":"042a7f2a10","%":"1
 const W=64,H=16,N=W*H,$=i=>document.getElementById(i),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* ---------- stan zapamiętany w telefonie ---------- */
-const S={tab:'text',txt:'Wesołych Świąt!',tcol:'rainbow',move:'scroll',size:'L',speed:6,tool:'pen',zoom:32,pan:0,dcol:'#ff2020',fit:'crop',pos:50,cont:110,dith:true,cstyle:6,h24:true,bri:60,flip:false,tsec:120,players:2,snd:true,auto:false,kcol:'#ffd400',kmode:'scroll',kauto:true,own:[],lang:'pl',audd:'',bps:12000,lat:1,guard:true,more:false,art:null};
+const S={tab:'text',txt:'Wesołych Świąt!',tcol:'rainbow',move:'scroll',size:'L',speed:6,tool:'pen',zoom:32,pan:0,dcol:'#ff2020',fit:'crop',pos:50,cont:110,dith:true,cstyle:6,h24:true,bri:60,flip:false,tsec:120,players:2,snd:true,auto:false,kcol:'#ffd400',kmode:'scroll',kauto:true,own:[],lang:'pl',audd:'',bps:12000,lat:1,guard:true,more:false,wish:'Szczęśliwego Nowego Roku!',art:null};
 try{Object.assign(S,JSON.parse(localStorage.getItem('panel-led')||'{}'))}catch{}
 let saveT;const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('panel-led',JSON.stringify(S))}catch{}},300)};
 let art=Uint32Array.from({length:N},(_,i)=>S.art?.[i]|0);
@@ -311,10 +323,11 @@ function build(){
   if(S.tab==='text')fr=textFrames();else if(S.tab==='draw')fr=[{f:art.slice(),ms:1000}];else if(S.tab==='pic'&&pic)fr=picFrames();
   else if(S.tab==='song'&&K.c?.v.length)fr=K.frames||songFrames(K.c,0,0);
   else if(S.tab==='song'){const l=line('Muzyka','M'),f=new Uint32Array(N);l.forEach((c,i)=>{for(let y=0;y<15;y++)if(c[y])f[(y+1)*W+i+(W-l.length>>1)]=S.kcol==='rainbow'?HUES[(i/5|0)%12]:hex(S.kcol)});fr=[{f,ms:1000}]}
+  else if(S.tab==='ny')fr=NY.on?[{f:nyClock(Math.max(1000,NY.T-Date.now())),ms:1000}]:nyLoop();
   else if(S.tab==='time')fr=[{f:timeFrame(T.on?left():S.tsec*1000),ms:1000}];
   else{const f=new Uint32Array(N);if(S.tab==='clock'){const l=digits();l.forEach((c,i)=>{for(let y=0;y<H;y++)if(c[y])f[y*W+i+((W-l.length)>>1)]=0xffffff})}fr=[{f,ms:1000}]}
   show=quant(fr,S.tab==='pic'&&S.dith);fi=0;due=0;foot()}
-function foot(){$('send').disabled=busy||S.tab==='pic'&&!pic||S.tab==='song'&&!K.c?.v.length;$('send').textContent=S.tab==='song'?'Od początku':S.tab!=='time'?'Wyślij':!T.on?'Start':T.paused?'Wznów':S.players>1?'Następny gracz':'Od nowa';
+function foot(){$('send').disabled=busy||S.tab==='pic'&&!pic||S.tab==='song'&&!K.c?.v.length;$('send').textContent=S.tab==='ny'?NY.on?'Zatrzymaj':'Start odliczania':S.tab==='song'?'Od początku':S.tab!=='time'?'Wyślij':!T.on?'Start':T.paused?'Wznów':S.players>1?'Następny gracz':'Od nowa';
   $('send').classList.toggle('big',S.tab==='time');$('tctl').hidden=!T.on;$('tpause').disabled=T.paused||T.over;$('tval').textContent=mmss(S.tsec)}
 
 /* ---------- minutnik do gier ---------- */
@@ -330,7 +343,7 @@ function timeFrame(ms,dark){
   return f}
 let audio=null,lock=null,sending=false,lastKey='',lastSec=0,again=null;
 function beep(hz,at=0,len=.12){if(!S.snd||!audio)return;const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+at;o.type='square';o.frequency.value=hz;g.gain.setValueAtTime(.15,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+len)}
-async function awake(){if((T.on||K.on||ear)&&!lock&&document.visibilityState==='visible')try{lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null);if(!T.on&&!K.on&&!ear)lock.release()}catch{}}
+async function awake(){if((T.on||K.on||ear||NY.on)&&!lock&&document.visibilityState==='visible')try{lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null);if(!T.on&&!K.on&&!ear&&!NY.on)lock.release()}catch{}}
 document.addEventListener('visibilitychange',awake);
 const who=()=>S.players>1?`Gracz ${T.p+1}`:'Czas leci';
 function turn(p){clearTimeout(T.auto);Object.assign(T,{on:true,paused:false,over:false,hold:true,ending:false,p:p%S.players,total:S.tsec,left:S.tsec*1000,end:Date.now()+S.tsec*1000,id:T.id+1});lastSec=0;awake();say(who());build();loop()}
@@ -370,7 +383,7 @@ $('tpause').onclick=()=>{T.left=left();T.paused=true;T.hold=false;say('Pauza');f
 $('tre').onclick=()=>turn(T.p);
 $('tend').onclick=()=>{halt();act('Kończę minutnik…',again||(()=>sendGif(gif(quant(textFrames())),()=>{})),'Koniec gry. Panel wrócił do poprzedniej treści.')};
 function timeButton(){
-  stopSong();if(!T.on){try{audio||=new AudioContext();audio.resume()}catch{}lastKey='';return act('Łączę z panelem…',async()=>turn(0),who())}
+  nyStop();stopSong();if(!T.on){try{audio||=new AudioContext();audio.resume()}catch{}lastKey='';return act('Łączę z panelem…',async()=>turn(0),who())}
   if(T.paused){T.paused=false;T.hold=true;T.id++;foot()}else turn(T.p+1)}
 
 /* ---------- muzyka: teksty w rytmie utworu ---------- */
@@ -451,12 +464,12 @@ function songFrames(c,v,from){
   let px=0;while(px<all.length-1&&when(px)<from)px++; // śpiewane słowo stoi blisko lewej krawędzi, reszta to podpowiedź na zapas
   let due=0;for(;px<all.length;px+=3){const next=(when(Math.min(all.length,px+3))-from)*k*1000,ms=Math.max(20,next-due);due+=Math.max(20,Math.round(ms/10)*10);add(draw(new Uint32Array(N),all,10-px),ms)}
   return fr}
-function stopSong(){K.run++;K.on=false;K.want=null;K.clock=K.sent=null;clearTimeout(K.timer);$('kstop').disabled=true;if(!T.on)lock?.release()}
+function stopSong(){K.run++;K.on=false;K.want=null;K.clock=K.sent=null;clearTimeout(K.timer);$('kstop').disabled=true;if(!T.on&&!NY.on)lock?.release()}
 /* K.clock: gdzie w zwrotce K.v jest teraz muzyka */
 const beatNow=()=>K.clock?K.clock.beat+(Date.now()-K.clock.at)/1000/spb(K.c):0;
 /* live=true: beat to miejsce, które słychać TERAZ. Panel rusza o wyliczonej chwili, więc tekst trafia w muzykę niezależnie od szybkości łącza. */
 async function sing(v,beat,live,again2){
-  const c=K.c;if(!c?.v.length)return;const asked=Date.now();if(busy){K.want=[v,beat,live,asked];return}
+  const c=K.c;if(!c?.v.length)return;nyStop();const asked=Date.now();if(busy){K.want=[v,beat,live,asked];return}
   if(T.on)halt();clearTimeout(K.timer);const run=++K.run;K.on=true;$('kstop').disabled=false;awake();
   let ok=false,late=0;
   await act('Wysyłam tekst…',async()=>{
@@ -593,11 +606,77 @@ async function ask(me,keep){
   await go(c);return true}
 $('shz').onclick=()=>tune('shz');
 /* kalibracja: ile czasu mija od wysłania do zmiany obrazu na panelu */
-$('cal').onclick=async()=>{hush();stopSong();const box=$('calbox'),got=[],fill=c=>gif({frames:[{f:new Uint32Array(N).fill(c),ms:1000}],pal:[0,c]});let tap=null;box.onclick=()=>tap?.(Date.now());
+$('cal').onclick=async()=>{nyStop();hush();stopSong();const box=$('calbox'),got=[],fill=c=>gif({frames:[{f:new Uint32Array(N).fill(c),ms:1000}],pal:[0,c]});let tap=null;box.onclick=()=>tap?.(Date.now());
   await act('Kalibruję…',async()=>{box.hidden=false;for(let i=0;i<3;i++){$('calt').textContent=`Próba ${i+1} z 3. Patrz na panel i dotknij ekranu, gdy zrobi się ZIELONY.`;await sendGif(fill(0x900000),()=>{});await sleep(2200+Math.random()*1500);let hit=null;const p=new Promise(ok=>tap=t=>{hit=t;ok()});await sendGif(fill(0x18c040),()=>{});const t=sentAt;if(!hit)await Promise.race([p,sleep(6000)]);tap=null;if(hit)got.push((hit-t)/1000-.25);await sleep(500)}},'…');
   box.hidden=true;const ok=got.filter(x=>x>-.1&&x<5).sort((a,b)=>a-b);if(ok.length<2)return say('Kalibracja się nie udała. Spróbuj jeszcze raz.');S.lat=Math.max(0,ok[ok.length>>1]);save();latUI();log('Opóźnienie panelu '+S.lat.toFixed(2)+' s z prób '+got.map(x=>x.toFixed(2)));say(`Gotowe. Panel reaguje po ${S.lat.toFixed(1).replace('.',',')} s.`)};
 latUI();
 $('akey').value=S.audd||'';$('akey').onchange=()=>{S.audd=$('akey').value.trim();save()};
+
+/* ---------- Sylwester ---------- */
+const NY={on:false,id:0,T:0,seg:null,loop:null,tick:0},SHOW=30000;
+const nyYear=()=>{const d=new Date(NY.on?NY.T:Date.now());return NY.on&&NY.test?new Date().getFullYear()+1:NY.on?d.getFullYear():d.getFullYear()+1};
+/* fajerwerki: 6 barw po dwa odcienie + biel, żeby zmieścić się w 16 kolorach panelu */
+const SKY=[0xff2020,0xff9000,0xffe000,0x20e040,0x20a0ff,0xff40d0],DIM=[0x700a0a,0x703800,0x6a5800,0x0a5a18,0x0a3c80,0x701858];
+function fireworks(ms,text,dt=80){ // text(t) → kolumny napisu do nałożenia albo null
+  const out=[];let P=[],R=[],next=0;
+  for(let t=0;t<ms;t+=dt){
+    if(t>=next&&t<ms-900){const big=t<2500;R.push({x:4+Math.random()*56,y:16,vy:-(1.15+Math.random()*.35),top:2+Math.random()*5,c:Math.random()*6|0});if(big)R.push({x:4+Math.random()*56,y:15,vy:-1.5,top:3+Math.random()*4,c:Math.random()*6|0});next=t+(big?260:420)+Math.random()*(big?200:560)}
+    R=R.filter(r=>{r.y+=r.vy;if(r.y>r.top)return true;const n=16+Math.random()*12|0,kind=Math.random(),c2=kind<.35?(r.c+1+(Math.random()*4|0))%6:r.c,sp=.55+Math.random()*.4;
+      for(let i=0;i<n;i++){const a=i/n*6.283+Math.random()*.2,s=sp*(kind>.8&&i%2?.5:1);P.push({x:r.x,y:r.y,vx:Math.cos(a)*s*1.15,vy:Math.sin(a)*s*.85,c:i%2?r.c:c2,l:0,m:8+Math.random()*5,glit:kind>.65})}P.push({x:r.x,y:r.y,vx:0,vy:0,c:-1,l:0,m:2});return false});
+    const f=new Uint32Array(N),dot=(x,y,c)=>{x=Math.round(x);y=Math.round(y);if(x>=0&&x<W&&y>=0&&y<H)f[y*W+x]=c};
+    for(const r of R){dot(r.x,r.y+1,DIM[1]);dot(r.x,r.y,0xffffff)}
+    P=P.filter(p=>{const ox=p.x,oy=p.y;p.x+=p.vx;p.y+=p.vy;p.vx*=.93;p.vy=p.vy*.93+.035;if(++p.l>p.m)return false;if(p.c<0){for(const[a,b]of[[0,0],[1,0],[-1,0],[0,1],[0,-1]])dot(p.x+a,p.y+b,0xffffff);return true}
+      const k=p.l/p.m;if(k<.6)dot(ox,oy,DIM[p.c]);dot(p.x,p.y,k>.7?(p.glit&&Math.random()<.4?0xffffff:DIM[p.c]):SKY[p.c]);return true});
+    const o=text?.(t);if(o){for(let i=0;i<o.l.length;i++)for(let y=0;y<H;y++)if(o.l[i][y])for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)dot(o.x+i+a,y+b+o.y,0);o.l.forEach((col,i)=>{for(let y=0;y<H;y++)if(col[y])dot(o.x+i,y+o.y,o.c)})}
+    out.push({f,ms:dt})}
+  return out}
+const bigText=s=>{const src=line(s,'S'),o=[];src.forEach(c=>{const d=new Uint32Array(16);for(let y=0;y<8;y++)if(c[y])d[y*2]=d[y*2+1]=1;o.push(d,d)});return o}; // cyfry 16 px
+function wishes(){const l=line((S.wish||'').trim()||'Szczęśliwego Nowego Roku!','L'),y=bigText(String(nyYear())),run=(l.length+W)*32,cyc=6000;
+  return{ms:Math.ceil((cyc+run)/80)*80,at:t=>t<1500?null:t<cyc?{l:y,x:(W-y.length)>>1,y:0,c:0xffffff}:{l,x:W-Math.round((t-cyc)/32),y:1,c:0xffe000}}}
+const nyLoop=()=>{const w=wishes();return fireworks(w.ms,w.at)};
+/* jedna klatka zegara; rem w ms */
+function nyClock(rem){const f=new Uint32Array(N),s=Math.ceil(rem/1000),put2=(l,x,y,c)=>l.forEach((col,i)=>{for(let k=0;k<16;k++)if(col[k]&&x+i>=0&&x+i<W&&k+y<H)f[(k+y)*W+x+i]=c}),mid=l=>(W-l.length)>>1,p=n=>String(n).padStart(2,'0'),h=s/3600|0,m=(s/60|0)%60;
+  if(s>=86400){const a=line(`do ${nyYear()}`,'S'),b=line(`${s/86400|0}d ${p(h%24)}:${p(m)}:${p(s%60)}`,'S');put2(a,mid(a),0,0xffe000);put2(b,mid(b),8,0xffffff);return f}
+  const l=line(h?`${h}:${p(m)}:${p(s%60)}`:`${m}:${p(s%60)}`,'L');put2(l,mid(l),0,s<=60?0xffe000:0xffffff);
+  const n=Math.max(1,Math.round(W*(s%3600||3600)/3600));for(let x=0;x<(s<=60?Math.round(W*s/60):n);x++)f[14*W+x]=f[15*W+x]=s<=60?0xff2020:0x20a0ff;return f}
+/* odliczanie od chwili start (ms do północy) przez najwyżej len ms, a po północy pokaz */
+function nySegment(start,len,show){const fr=[];let rem=start;const stop=Math.max(0,start-len);
+  while(rem>stop+5){const s=Math.ceil(rem/1000),part=rem-(s-1)*1000;
+    if(s<=10){const l=bigText(String(s)),c=SKY[s%6];let left=part;for(let k=0;k<4&&left>0;k++){const d=k<3?Math.min(left,120):left,f=new Uint32Array(N);const x0=(W-l.length)>>1;if(k===0)f.fill(DIM[s%6]);else for(let x=0;x<W;x++){const e=Math.abs(x-31.5)-k*9;if(e>-1.5&&e<1.5)for(let y=0;y<H;y++)f[y*W+x]=DIM[s%6]}l.forEach((col,i)=>{for(let y=0;y<H;y++)if(col[y])f[y*W+x0+i]=k?c:0xffffff});fr.push({f,ms:d});left-=d}}
+    else fr.push({f:nyClock(rem),ms:part});rem-=part}
+  if(show&&stop===0)fr.push(...show);return fr}
+async function nySend(kind,id){ // wysyła odcinek tak, by na panelu ruszył zgodnie z zegarem telefonu
+  return queue(async()=>{
+    if(!NY.on||NY.id!==id)return false;if(!live())await connect();
+    const flip=fr=>S.flip?fr.map(({f,ms})=>({f:f.slice().reverse(),ms})):fr;let frames,plan;
+    if(kind==='loop'){frames=NY.loop=nyLoop();plan=NY.T+SHOW-S.lat*1000}
+    else{const show=NY.show||=fireworks(SHOW,wishes().at),len=kind==='final'?1e9:420000,t0=Date.now(),size=gif(quant(flip(nySegment(NY.T-t0,len,show)))).length,build=(Date.now()-t0)*1.4;plan=Date.now()+build+size/S.bps*1150+300;frames=nySegment(NY.T-plan-S.lat*1000,len,show)}
+    const g=gif(quant(flip(frames))),spare=plan-Date.now()-g.length/S.bps*1150-300;if(kind==='loop'&&spare>0)await sleep(Math.min(spare,SHOW));if(!NY.on||NY.id!==id)return false;if(!await sendGif(g,p=>$('bar').style.width=Math.min(100,p*100)+'%',plan))throw Error('noack');
+    $('bar').style.width=0;NY.seg={frames,at:sentAt+S.lat*1000,loop:kind==='loop'};return true})}
+async function nyRun(T,test){
+  stopSong();hush();const id=++NY.id;Object.assign(NY,{on:true,T,test,seg:null,show:null,loop:null,tick:0});awake();foot();build();
+  const mine=()=>NY.on&&NY.id===id,until=async t=>{while(mine()&&Date.now()<t)await sleep(Math.min(400,Math.max(20,t-Date.now())))};
+  const tryTo=async(kind,limit)=>{while(mine()&&Date.now()<limit)try{await nySend(kind,id);return true}catch(e){log('Sylwester: '+(e.message||e));if(mine())say('Brak połączenia z panelem, próbuję ponownie…');await sleep(2500)}return false};
+  while(mine()&&T-Date.now()>95000){if(await tryTo('part',T-95000)&&mine())say('Odliczanie działa. Zostaw stronę otwartą.');await until(Math.min(Date.now()+300000,T-75000));if(T-Date.now()<=95000)break}
+  if(!mine())return;if(await tryTo('final',T-12000)&&mine())say('Ostatnia prosta! Panel sam wystrzeli o północy.');
+  await until(T);if(!mine())return;say('Szczęśliwego Nowego Roku!');bangs();
+  await until(T+SHOW-14000);if(await tryTo('loop',T+3600000)&&mine())say('Fajerwerki i życzenia lecą w kółko.')}
+function nyStop(){if(!NY.on)return;NY.on=false;NY.id++;NY.seg=null;if(!T.on&&!K.on)lock?.release();foot()}
+function bangs(){if(!S.snd||!audio)return;const n=audio.sampleRate*.7|0,b=audio.createBuffer(1,n,audio.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.exp(-6*i/n);for(let k=0;k<26;k++){const s=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain();s.buffer=b;f.type='lowpass';f.frequency.value=300+Math.random()*900;g.gain.value=.25+Math.random()*.5;s.connect(f).connect(g).connect(audio.destination);s.start(audio.currentTime+k*.45+Math.random()*.3)}navigator.vibrate?.([200,100,200,100,500])}
+/* podgląd i dźwięk co 60 ms */
+setInterval(()=>{if(!NY.on)return;const now=Date.now(),s=Math.ceil((NY.T-now)/1000);if(s!==NY.tick){NY.tick=s;if(s>0&&s<=10)beep(s<=3?880:520)}
+  $('nyleft').textContent=s>0?nyText(s*1000):'Północ!';if(S.tab!=='ny')return;let f;const g=NY.seg;
+  if(g&&now>=g.at){const tot=g.tot||=g.frames.reduce((a,x)=>a+x.ms,0);let t=(now-g.at)%tot,i=0;while(i<g.frames.length-1&&t>=g.frames[i].ms)t-=g.frames[i++].ms;f=g.frames[i].f}else f=nyClock(Math.max(1000,NY.T-now));
+  if(f!==show.frames[0].f){show={frames:[{f,ms:1000}],pal:[0]};fi=0;paint()}},60);
+const nyMid=()=>new Date(new Date().getFullYear()+1,0,1).getTime();
+const nyText=ms=>{const s=Math.ceil(ms/1000),p=n=>String(n).padStart(2,'0'),d=s/86400|0;return(d?d+(d===1?' dzień ':' dni '):'')+`${p((s/3600|0)%24)}:${p((s/60|0)%60)}:${p(s%60)}`};
+setInterval(()=>{if(!NY.on&&S.tab==='ny')$('nyleft').textContent=nyText(nyMid()-Date.now())},250);
+const nyAudio=()=>{try{audio||=new AudioContext();audio.resume()}catch{}};
+function nyButton(test){nyAudio();if(NY.on&&!test){nyStop();return act('Kończę odliczanie…',again||(()=>sendGif(gif(quant(textFrames())),()=>{})),'Zatrzymano odliczanie.')}
+  if(T.on)halt();act('Łączę z panelem…',async()=>{},'Wysyłam odliczanie…').then(()=>{if(live())nyRun(test?Date.now()+60000:nyMid(),!!test)})}
+$('nytest').onclick=()=>{nyStop();nyButton(true)};
+$('nyfire').onclick=()=>{nyStop();stopSong();if(T.on)halt();const fr=nyLoop(),src=S.flip?fr.map(({f,ms})=>({f:f.slice().reverse(),ms})):fr,g=gif(quant(src));again=()=>sendGif(g,()=>{});if(S.tab==='ny'){show={frames:fr,pal:[0]};fi=0;due=0}act('Wysyłam fajerwerki…',async()=>{if(!await sendGif(g,p=>$('bar').style.width=Math.min(100,p*100)+'%'))throw Error('noack')},'Fajerwerki lecą na panelu')};
+$('wish').value=S.wish;let wt;$('wish').oninput=()=>{S.wish=$('wish').value;save();clearTimeout(wt);wt=setTimeout(()=>{if(!NY.on)build()},500)};
 
 const cv=$('view'),cx=cv.getContext('2d');
 function paint(){
@@ -647,16 +726,16 @@ function swatches(id,key,extra,fn){const b=$(id);b.innerHTML=extra+COL.map(([c,n
   b.addEventListener('click',e=>{const c=e.target.dataset?.c;if(c){S[key]=c;up();save();fn()}});inp.addEventListener('input',()=>{S[key]=inp.value;up();save();fn()});up()}
 swatches('tcol','tcol','<button role="radio" data-c="rainbow" aria-label="tęcza" style="background:linear-gradient(90deg,#f22,#fd0,#1c4,#0df,#25f,#f3b)"></button>',build);
 swatches('dcol','dcol','',()=>{if(S.tool==='rub'){S.tool='pen';$('tool').querySelectorAll('[data-v]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v==='pen'))}});
-const TABS=['text','draw','pic','clock','time','song'];
+const TABS=['text','draw','pic','clock','time','song','ny'];
 function tab(t){S.tab=t;save();for(const k of TABS){$('p-'+k).hidden=k!==t;$('t-'+k).setAttribute('aria-selected',k===t);$('t-'+k).tabIndex=k===t?0:-1}build();drawEdit()}
-TABS.forEach((k,i)=>{$('t-'+k).onclick=()=>tab(k);$('t-'+k).onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:5}[e.key];if(d){const n=TABS[(i+d)%6];tab(n);$('t-'+n).focus()}}});
+TABS.forEach((k,i)=>{$('t-'+k).onclick=()=>tab(k);$('t-'+k).onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:6}[e.key];if(d){const n=TABS[(i+d)%7];tab(n);$('t-'+n).focus()}}});
 $('txt').value=S.txt;$('txt').oninput=()=>{S.txt=$('txt').value;save();build()};
 const spf=()=>{$('spf').hidden=S.move==='still';build()};pick('move','move',spf);pick('size','size',build);slide('speed','speed',build);
 pick('tool','tool');const zoom=()=>{$('pan').max=W-S.zoom;S.pan=Math.min(S.pan,W-S.zoom);$('pan').value=S.pan;$('panf').hidden=S.zoom===64;drawEdit()};pick('zoom','zoom',zoom);$('pan').oninput=()=>{S.pan=+$('pan').value;save();drawEdit()};
 $('pic').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await loadPic(f);build()}catch(x){log('Obraz: '+x.message);say('Nie umiem otworzyć tego pliku. Spróbuj JPG, PNG lub GIF.')}};
 const fit=()=>{$('posf').hidden=S.fit!=='crop';build()};pick('fit','fit',fit);slide('pos','pos',build);slide('cont','cont',build);flag('dith','dith');
 $('todraw').onclick=()=>{mark();art=show.frames[0].f.slice();S.art=[...art];tab('draw')};
-$('cstyle').innerHTML=['Postać','Klepsydra','Żaba','Dzwonek','Dinozaur','Klocki','Tęcza','Tarcza'].map((n,i)=>`<button data-v="${i+1}">${n}</button>`).join('');pick('cstyle','cstyle');flag('h24','h24');pick('tsec','tsec',build);pick('players','players',()=>{T.p%=S.players;build()});flag('snd','snd');flag('auto','auto');flag('flip','flip');
+$('cstyle').innerHTML=['Postać','Klepsydra','Żaba','Dzwonek','Dinozaur','Klocki','Tęcza','Tarcza'].map((n,i)=>`<button data-v="${i+1}">${n}</button>`).join('');pick('cstyle','cstyle');flag('h24','h24');pick('tsec','tsec',build);pick('players','players',()=>{T.p%=S.players;build()});flag('snd','snd');$('nysnd').onclick=()=>{$('snd').click();nysnd()};const nysnd=()=>$('nysnd').setAttribute('aria-pressed',S.snd);nysnd();$('snd').addEventListener('click',nysnd);flag('auto','auto');flag('flip','flip');
 
 swatches('kcol','kcol','<button role="radio" data-c="rainbow" aria-label="tęcza" style="background:linear-gradient(90deg,#f22,#fd0,#1c4,#0df,#25f,#f3b)"></button>',()=>{K.frames=null;build()});pick('kmode','kmode',resing);pick('klang','lang',listUI);flag('kauto','kauto');flag('guard','guard');flag('more','more');listUI();
 const say=t=>$('msg').textContent=t;
@@ -672,7 +751,7 @@ async function act(start,fn,ok){if(busy)return;busy=true;foot();say(start);
   busy=false;$('bar').style.width=0;foot();showCon();if(K.want){const[v,b,l,at]=K.want;K.want=null;sing(v,l?b+(Date.now()-at)/1000/spb(K.c):b,l)}}
 $('con').onclick=()=>{if(live()){if(T.on)halt();dev.gatt.disconnect();say('Rozłączono. Panel dalej wyświetla ostatnią treść.')}else act('Łączę z panelem…',async()=>{},'Połączono z panelem')};
 $('send').onclick=()=>{
-  if(S.tab==='time')return timeButton();
+  if(S.tab==='time')return timeButton();if(S.tab==='ny')return nyButton();nyStop();
   if(T.on)halt();if(S.tab==='song')return sing(0,0,!!K.c.timed);stopSong();
   if(S.tab==='clock'){const style=S.cstyle,h24=S.h24?1:0;return act('Ustawiam zegar…',again=async()=>{const t=new Date();await clockSync();const r=await cmd([11,0,6,1,style,h24,0,t.getFullYear()%100,t.getMonth()+1,t.getDate(),t.getDay()||7]);if(!r||r[4]!==1)throw Error('noack')},'Zegar działa na panelu')}
   const src=S.flip?{pal:show.pal,frames:show.frames.map(({f,ms})=>({f:f.slice().reverse(),ms}))}:show,g=gif(src);
@@ -684,7 +763,7 @@ const bv=()=>$('briv').textContent=S.bri+'%';let bt;bv();slide('bri','bri',()=>{
 $('copy').onclick=async()=>{const t=navigator.userAgent+'\n'+logs.join('\n');try{await navigator.clipboard.writeText(t);$('copy').textContent='Skopiowano'}catch{$('copy').textContent='Zaznacz tekst poniżej i skopiuj'}setTimeout(()=>$('copy').textContent='Kopiuj dziennik',2500)};
 const warn=!navigator.bluetooth?'Ta przeglądarka nie łączy stron z Bluetooth. Użyj Chrome na Androidzie.':self!==top?'W tym oknie Bluetooth nie działa. Otwórz stronę bezpośrednio w Chrome.':'';
 if(warn){$('warn').hidden=false;$('warn').firstElementChild.textContent=warn}
-self.__test={gif:()=>gif(show),show:()=>show,K,beatNow,find,timed,songFrames,S};
+self.__test={gif:()=>gif(show),show:()=>show,K,beatNow,find,timed,songFrames,S,NY};
 spf();fit();zoom();tab(TABS.includes(S.tab)?S.tab:'text');requestAnimationFrame(tick);
 }
 </script>
