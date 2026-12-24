@@ -203,6 +203,8 @@ function glyph(ch,size){ // → kolumny: tablica [y → kolor|1 = kolor napisu|0
   while(o.length&&!o[0].some(v=>v))o.shift();while(o.length&&!o.at(-1).some(v=>v))o.pop();return o}
 const seg=self.Intl?.Segmenter?new Intl.Segmenter('pl'):null;
 function line(t,size){const o=[],h=size==='S'?8:16;for(const ch of seg?[...seg.segment(t)].map(s=>s.segment):[...t]){if(o.length)o.push(new Uint32Array(h));o.push(...glyph(ch,size))}return o}
+const SEP=0x0c5aa0;
+function timeCols(t,size){const h=size==='S'?8:16,o=[],gap=()=>o.push(new Uint32Array(h),new Uint32Array(h)),rows=size==='S'?[3,5]:[5,9];t.split(':').forEach((p,i)=>{if(i){gap();const c=new Uint32Array(h);for(const y of rows)c[y]=2;o.push(c);gap()}o.push(...line(p,size))});return o}
 const tint=(v,x)=>v!==1?v:S.tcol==='rainbow'?HUES[(x/5|0)%12]:hex(S.tcol);
 function textFrames(){
   const lines=S.size==='S'?S.txt.split('\n').slice(0,2):[S.txt.replace(/\n/g,' ')],ls=lines.map(l=>line(l.trimEnd(),S.size)),wide=Math.max(0,...ls.map(l=>l.length)),h=S.size==='S'?8:16;
@@ -336,11 +338,11 @@ function foot(){$('send').disabled=busy||S.tab==='pic'&&!pic||S.tab==='song'&&!K
 /* ---------- minutnik do gier ---------- */
 let ear=null;const mmss=s=>(s/60|0)+':'+String(s%60).padStart(2,'0'),PCOL=[0xff2020,0x00d5ff,0xffd400,0x18c040,0xff30b0,0xff7a00];
 const left=()=>T.paused||T.hold?T.left:Math.max(0,T.end-Date.now());
-function put(f,l,x0,c){l.forEach((col,i)=>{const x=x0+i;if(x>=0&&x<W)for(let y=0;y<H;y++)if(col[y])f[y*W+x]=c})}
+function put(f,l,x0,c,y0=0){l.forEach((col,i)=>{const x=x0+i;if(x>=0&&x<W)for(let y=Math.max(0,-y0);y<H-Math.max(0,y0);y++)if(col[y])f[(y+y0)*W+x]=col[y]===2?SEP:c})}
 function timeFrame(ms,dark){
   const f=new Uint32Array(N),many=S.players>1,x0=many?12:0,sec=Math.ceil(ms/1000),total=T.on?T.total:S.tsec,c=sec<=10?0xff2020:sec<=30&&total>45?0xffd400:0x18c040;
-  if(many){const n=line(String(T.p+1),'L'),k=PCOL[T.p];for(let y=0;y<H;y++)for(let x=0;x<11;x++)f[y*W+x]=k;const o=(11-n.length)>>1;n.forEach((col,i)=>{for(let y=0;y<H-1;y++)if(col[y])f[(y+1)*W+o+i]=0})}
-  const t=line(ms>0?mmss(sec):'CZAS!','L');if(dark)return f;
+  if(many){const n=bigText(String(T.p+1)),k=PCOL[T.p];for(let y=0;y<H;y++)for(let x=0;x<11;x++)f[y*W+x]=k;const o=(11-n.length)>>1;n.forEach((col,i)=>{for(let y=2;y<H;y++)if(col[y])f[(y-1)*W+o+i]=0})}
+  const t=ms>0?timeCols(mmss(sec),'L'):line('CZAS!','L');if(dark)return f;
   put(f,t,x0+((W-x0-t.length)>>1),ms>0?0xffffff:0xff2020);
   if(ms>0){const n=Math.max(1,Math.round((W-x0)*Math.min(1,sec/total)));for(let x=0;x<n;x++)f[14*W+x0+x]=f[15*W+x0+x]=c}
   return f}
@@ -639,10 +641,11 @@ function wishes(){const l=line((S.wish||'').trim()||'Szczęśliwego Nowego Roku!
   return{ms:Math.ceil((cyc+run)/100)*100,at:t=>t<1500?null:t<cyc?{l:y,x:(W-y.length)>>1,y:0,c:0xffffff}:{l,x:W-Math.round((t-cyc)/32),y:1,c:0xffe000}}}
 const nyLoop=()=>{const w=wishes();return fireworks(w.ms,w.at)};
 /* jedna klatka zegara; rem w ms */
-function nyClock(rem){const f=new Uint32Array(N),s=Math.ceil(rem/1000),put2=(l,x,y,c)=>l.forEach((col,i)=>{for(let k=0;k<16;k++)if(col[k]&&x+i>=0&&x+i<W&&k+y<H)f[(k+y)*W+x+i]=c}),mid=l=>(W-l.length)>>1,p=n=>String(n).padStart(2,'0'),h=s/3600|0,m=(s/60|0)%60;
-  if(s>=86400){const a=line(`do ${nyYear()}`,'S'),b=line(`${s/86400|0}d ${p(h%24)}:${p(m)}:${p(s%60)}`,'S');put2(a,mid(a),0,0xffe000);put2(b,mid(b),8,0xffffff);return f}
-  const l=line(h?`${h}:${p(m)}:${p(s%60)}`:`${m}:${p(s%60)}`,'L');put2(l,mid(l),0,s<=60?0xffe000:0xffffff);
-  const n=Math.max(1,Math.round(W*(s%3600||3600)/3600));for(let x=0;x<(s<=60?Math.round(W*s/60):n);x++)f[14*W+x]=f[15*W+x]=s<=60?0xff2020:0x20a0ff;return f}
+function nyClock(rem){const f=new Uint32Array(N),s=Math.ceil(rem/1000),mid=l=>(W-l.length)>>1,p=n=>String(n).padStart(2,'0'),h=s/3600|0,m=(s/60|0)%60;
+  if(s>=86400){const a=line(`do ${nyYear()}`,'S'),d=line(`${s/86400|0}d`,'S'),t=timeCols(`${p(h%24)}:${p(m)}:${p(s%60)}`,'S'),x=(W-d.length-4-t.length)>>1;put(f,a,mid(a),0xffe000);put(f,d,x,0xffe000,8);put(f,t,x+d.length+4,0xffffff,8);return f}
+  if(s<=60){const l=bigText(String(s));put(f,l,mid(l),0xffe000,-1);for(let x=0;x<Math.round(W*s/60);x++)f[15*W+x]=0xff2020;return f} // ostatnia minuta: same sekundy, duże
+  const l=timeCols(h?`${h}:${p(m)}:${p(s%60)}`:`${m}:${p(s%60)}`,'L');put(f,l,mid(l),0xffffff);
+  for(let x=0;x<Math.max(1,Math.round(W*(s%3600||3600)/3600));x++)f[14*W+x]=f[15*W+x]=0x20a0ff;return f}
 /* odliczanie od chwili start (ms do północy) przez najwyżej len ms, a po północy pokaz */
 function nySegment(start,len,show){const fr=[];let rem=start;const stop=Math.max(0,start-len);
   while(rem>stop+5){const s=Math.ceil(rem/1000),part=rem-(s-1)*1000;
@@ -767,7 +770,7 @@ const bv=()=>$('briv').textContent=S.bri+'%';let bt;bv();slide('bri','bri',()=>{
 $('copy').onclick=async()=>{const t=navigator.userAgent+'\n'+logs.join('\n');try{await navigator.clipboard.writeText(t);$('copy').textContent='Skopiowano'}catch{$('copy').textContent='Zaznacz tekst poniżej i skopiuj'}setTimeout(()=>$('copy').textContent='Kopiuj dziennik',2500)};
 const warn=!navigator.bluetooth?'Ta przeglądarka nie łączy stron z Bluetooth. Użyj Chrome na Androidzie.':self!==top?'W tym oknie Bluetooth nie działa. Otwórz stronę bezpośrednio w Chrome.':'';
 if(warn){$('warn').hidden=false;$('warn').firstElementChild.textContent=warn}
-self.__test={gif:()=>gif(show),show:()=>show,K,beatNow,find,timed,songFrames,S,NY};
+self.__test={gif:()=>gif(show),show:()=>show,K,beatNow,find,timed,songFrames,S,NY,nyClock,timeFrame};
 spf();fit();zoom();tab(TABS.includes(S.tab)?S.tab:'text');requestAnimationFrame(tick);
 }
 </script>
