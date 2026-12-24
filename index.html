@@ -153,7 +153,7 @@ h2{font-size:24px;line-height:1.15;margin:0}h3{font-size:16px;margin:18px 0 6px}
 <section id="p-ny" role="tabpanel" aria-labelledby="t-ny">
  <div class="f"><span>Do północy w Nowy Rok</span><output id="nyleft"></output></div>
  <div class="f"><label for="wish">Życzenia po północy</label><input id="wish" maxlength="60" autocomplete="off"></div>
- <div class="f row"><button id="nytest">Próba: północ za minutę</button><button id="nyfire">Same fajerwerki</button></div>
+ <div class="f row"><button id="nytest">Próba: północ za chwilę</button><button id="nyfire">Same fajerwerki</button></div>
  <div class="f row"><button id="nysnd">Dźwięk w telefonie</button></div>
  <p><small>Czas bierze z zegara telefonu. Uruchom odliczanie w sylwestrowy wieczór i zostaw tę stronę otwartą, z telefonem przy ładowarce.</small></p>
 </section>
@@ -184,7 +184,7 @@ const FONT={"S":{"!":"5e","\"":"0e000e","#":"147f147f14","$":"042a7f2a10","%":"1
 const W=64,H=16,N=W*H,$=i=>document.getElementById(i),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* ---------- stan zapamiętany w telefonie ---------- */
-const S={tab:'text',txt:'Wesołych Świąt!',tcol:'rainbow',move:'scroll',size:'L',speed:6,tool:'pen',zoom:32,pan:0,dcol:'#ff2020',fit:'crop',pos:50,cont:110,dith:true,cstyle:6,h24:true,bri:60,flip:false,tsec:120,players:2,snd:true,auto:false,kcol:'#ffd400',kmode:'scroll',kauto:true,own:[],lang:'pl',audd:'',bps:12000,lat:1,guard:true,more:false,wish:'Szczęśliwego Nowego Roku!',art:null};
+const S={tab:'text',txt:'Wesołych Świąt!',tcol:'rainbow',move:'scroll',size:'L',speed:6,tool:'pen',zoom:32,pan:0,dcol:'#ff2020',fit:'crop',pos:50,cont:110,dith:true,cstyle:6,h24:true,bri:60,flip:false,tsec:120,players:2,snd:true,auto:false,kcol:'#ffd400',kmode:'scroll',kauto:true,own:[],lang:'pl',audd:'',rate:2000,chunk:509,lat:1,guard:true,more:false,wish:'Szczęśliwego Nowego Roku!',art:null};
 try{Object.assign(S,JSON.parse(localStorage.getItem('panel-led')||'{}'))}catch{}
 let saveT;const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('panel-led',JSON.stringify(S))}catch{}},300)};
 let art=Uint32Array.from({length:N},(_,i)=>S.art?.[i]|0);
@@ -267,15 +267,15 @@ const log=t=>{logs.push(new Date().toLocaleTimeString('pl')+' '+t);if(logs.lengt
 const hx=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join(' ');
 const CRC=Uint32Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^n>>>1:n>>>1;return n>>>0});
 const crc=b=>{let c=~0;for(const x of b)c=CRC[(c^x)&255]^c>>>8;return~c>>>0};
-let dev=null,tx=null,waits=[],chunk=244,ackWrite=false,chain=Promise.resolve();
+let dev=null,tx=null,waits=[],chunk=S.chunk,ackWrite=false,chain=Promise.resolve();
 const queue=fn=>{const p=chain.then(fn);chain=p.catch(()=>{});return p};
 const live=()=>!!(tx&&dev?.gatt.connected);
 function showCon(t){const on=live();$('con').classList.toggle('on',on);$('con').textContent=t||(on?'Rozłącz':'Połącz')}
 const reply=(test,ms)=>new Promise(ok=>{const w={test,ok:v=>{clearTimeout(w.t);waits=waits.filter(x=>x!==w);ok(v)}};w.t=setTimeout(()=>w.ok(null),ms);waits.push(w)});
 async function write(b){
   for(let i=0;i<b.length;){const p=b.slice(i,i+chunk);
-    try{if(ackWrite)await tx.writeValueWithResponse(p);else await tx.writeValueWithoutResponse(p);i+=p.length;if(i<b.length&&!ackWrite)await sleep(8)}
-    catch(e){if(!live()||chunk<=20)throw e;chunk=chunk>182?182:20;log('Mniejsze porcje: '+chunk+' B')}}}
+    try{if(ackWrite)await tx.writeValueWithResponse(p);else await tx.writeValueWithoutResponse(p);i+=p.length;if(i<b.length&&!ackWrite)await sleep(2)}
+    catch(e){if(!live()||chunk<=20)throw e;chunk=chunk>244?244:chunk>182?182:20;S.chunk=chunk;save();log('Mniejsze porcje: '+chunk+' B')}}}
 async function cmd(b,ms=2000){log('→ '+hx(b));const r=reply(d=>d[2]===b[2]&&d[3]===b[3],ms);await write(Uint8Array.from(b));return r}
 const clockSync=()=>{const t=new Date();return cmd([8,0,1,0x80,t.getHours(),t.getMinutes(),t.getSeconds(),0],4000)};
 async function connect(){
@@ -297,20 +297,23 @@ async function connect(){
   }catch(e){log('Błąd: '+(e.message||e));tx=null;try{dev.gatt.disconnect()}catch{}showCon();if(tr>=2)throw e;await sleep(900)}}
 /* Dwa znane warianty ramek: 1) sprawdzony na ACT1033, zapis w pamięci nr 1; 2) sprawdzony na bliźniaczym ACT1025 */
 const MODES=[{win:12288,tail:[2,1]},{win:4096,tail:[0,0x65]}];let mode=0,sentAt=0;
-async function push(g,m,onp,plan){const t0=Date.now();
+async function push(g,m,onp,plan){const t0=Date.now();let idle=0;
   const file=new Uint8Array(g.length+4);file.set(g);crypto.getRandomValues(file.subarray(g.length)); // identyczny plik wysłany dwa razy psuje animację
   const sum=crc(file),n=Math.ceil(file.length/m.win);let r;
   for(let k=0;k<n;k++){const d=file.subarray(k*m.win,(k+1)*m.win),p=new Uint8Array(15+d.length),v=new DataView(p.buffer);
     v.setUint16(0,p.length,true);p[2]=3;p[4]=k?2:0;v.setUint32(5,file.length,true);v.setUint32(9,sum,true);p.set(m.tail,13);p.set(d,15);
     const last=k===n-1,a=reply(x=>x.length===5&&x[2]===3&&x[3]===0,60000);
-    const tail=last?Math.min(20,p.length):0;for(let i=0;i<p.length-tail;i+=2440){await write(p.subarray(i,Math.min(p.length-tail,i+2440)));onp((k*m.win+Math.min(p.length,i+2440))/(file.length+15))}
-    if(last){const dt=(Date.now()-t0)/1000;if(file.length>3000&&dt>.05){S.bps=Math.round(Math.max(1500,Math.min(90000,.4*S.bps+.6*file.length/dt)));save()}const w=plan?plan-Date.now():0;if(w>0)await sleep(Math.min(w,3000));await write(p.subarray(p.length-tail));sentAt=Date.now();log(`${file.length} B w ${dt.toFixed(1)} s`+(plan?`, start ${sentAt-plan>=0?'+':''}${sentAt-plan} ms`:''))}
+    const tail=last?Math.min(20,p.length):0;for(let i=0;i<p.length-tail;i+=2036){await write(p.subarray(i,Math.min(p.length-tail,i+2036)));const sent=k*m.win+Math.min(p.length-tail,i+2036);onp(sent/(file.length+15));
+      if(plan&&sent>=4000){const el=Date.now()-t0-idle,left=file.length-sent,spare=plan-Date.now()-left*el/sent-120;if(spare>60){const w=Math.min(1500,left>0?spare*Math.min(1,2036/left):Math.min(spare,400));idle+=w;await sleep(w)}}}
+    if(last){const dt=(Date.now()-t0-idle)/1000;if(file.length>3000&&dt>.05){const q=file.length/dt;S.rate=Math.round(Math.max(600,Math.min(90000,q<S.rate?q:.6*S.rate+.4*q)));save()}const w=plan?plan-Date.now()-Math.min(300,dt*1000*chunk/file.length):0;if(w>0)await sleep(Math.min(w,3000));await write(p.subarray(p.length-tail));sentAt=Date.now();log(`${file.length} B w ${dt.toFixed(1)} s, porcje ${chunk} B`+(plan?`, start ${sentAt-plan>=0?'+':''}${Math.round(sentAt-plan)} ms`:''))}
     r=await Promise.race([a,sleep(last?8000:4000).then(()=>null)]);
     if(!live())throw Error('lost');if(r&&r[4]!==1&&r[4]!==3)return false;if(!r)return false}
   return!!r&&(r[4]===3||n===1)}
 async function sendGif(g,onp,plan){
   log(`Wysyłam GIF ${g.length} B`);
-  for(let t=0;t<2;t++){if(await push(g,MODES[mode],onp,plan))return true;log('Brak potwierdzenia, próbuję drugiego wariantu');mode=1-mode;ackWrite=true}
+  for(let t=0;t<3;t++){if(await push(g,MODES[mode],onp,plan))return true;
+    if(!t&&chunk>244){log('Brak potwierdzenia, wracam do porcji 244 B');chunk=S.chunk=244;save();dev.gatt.disconnect();await sleep(800);await connect();continue} // za duże porcje: zacznij od czystego połączenia
+    log('Brak potwierdzenia, próbuję drugiego wariantu');mode=1-mode;ackWrite=true}
   return false}
 
 /* ---------- treść i podgląd ---------- */
@@ -358,7 +361,7 @@ function loop(){
     lastSec=sec}
   const ago=Date.now()-T.overAt,f=timeFrame(ms,T.over&&ago<8000&&(ago/400|0)%2===1);
   if(S.tab==='time'){show={frames:[{f,ms:1000}],pal:[0]};fi=0;paint()}
-  if(T.over&&ago>20000)T.ending=true;
+  if(T.over&&ago>(S.auto&&S.players>1?1e9:6000))T.ending=true;
   if(!sending&&Date.now()>=T.retry)beam()}
 /* Panel dostaje całe odliczanie jako jedną animację, tą samą drogą co napisy. Czas w telefonie rusza razem z panelem. */
 async function beam(){
@@ -368,7 +371,7 @@ async function beam(){
     const ms=left(),fr=[],add=(f,ms)=>fr.push({f:S.flip?f.reverse():f,ms});
     if(T.ending){add(timeFrame(0),500);add(timeFrame(0,true),500)}
     else if(T.paused)add(timeFrame(ms),1000);
-    else{for(let k=Math.ceil(ms/1000);k>0;k--)add(timeFrame(k*1000),fr.length?1000:ms%1000||1000);for(let k=0;k<80;k++)add(timeFrame(0,k%2===1),500)}
+    else{for(let k=Math.ceil(ms/1000);k>0;k--)add(timeFrame(k*1000),fr.length?1000:ms%1000||1000);for(let k=0;k<24;k++)add(timeFrame(0,k%2===1),500)}
     const counting=!T.paused&&!T.ending;if(counting)say('Wysyłam odliczanie…');
     if(!await sendGif(gif(quant(fr)),p=>$('bar').style.width=Math.min(100,p*100)+'%'))throw Error('noack');
     if(counting)await sleep(S.lat*1000); // tyle panel potrzebuje na przełączenie obrazu
@@ -450,12 +453,12 @@ function timed(t,lrc){ // [mm:ss.xx] wers → kawałki po 15–35 s, żeby szybk
 const songs=()=>[...CAROLS.filter(c=>c.v.length),...S.own.map(o=>o.lrc?timed(o.t,o.lrc):untimed(o.t,o.text??o.v.map(x=>x.join('\n')).join('\n\n'))).filter(Boolean).map(c=>Object.assign(c,{own:true}))].sort((a,b)=>a.t.localeCompare(b.t,'pl'));
 const spb=c=>60/c.b/K.rate,clockText=s=>(s/60|0)+':'+String(Math.floor(s%60)).padStart(2,'0');
 /* jedna zwrotka od podanego uderzenia (ujemne = jeszcze przed nią), przewijana tak, jak idzie śpiew */
-function songFrames(c,v,from){
+function songFrames(c,v,from,mode=K.slow?'page':S.kmode){
   const st=c.v[v],marks=c.ms[v],total=c.bs[v],ink=S.kcol==='rainbow'?null:hex(S.kcol),k=spb(c),fr=[],add=(f,ms)=>{ms=Math.max(20,Math.round(ms/10)*10);while(ms>1200){fr.push({f,ms:1000});ms-=1000}fr.push({f,ms})};
   const rows=marks.map(([b,l],i)=>{const n=marks[i+1]?.[0]??total,cap=c.timed?Math.max(1.5,st[l].length/6):1e9;return{b,n,e:Math.min(n,b+cap),l:line(st[l],'M'),t:st[l]}});
   let seqn=rows.filter(x=>x.n>from+.01);if(!seqn.length)seqn=rows.slice(-1);
   const draw=(f,cols,x0)=>{for(let i=Math.max(0,-x0);i<cols.length&&i+x0<W;i++)for(let y=0;y<15;y++){const q=cols[i][y];if(q)f[(y+1)*W+i+x0]=q!==1?q:ink??HUES[(i/5|0)%12]}return f};
-  if(S.kmode==='page'){let t=from;for(const x of seqn){const parts=[];for(const w of x.t.split(' ')){const p=parts.at(-1);if(p&&line(p+' '+w,'M').length<=W)parts[parts.length-1]+=' '+w;else parts.push(w)}
+  if(mode==='page'){let t=from;for(const x of seqn){const parts=[];for(const w of x.t.split(' ')){const p=parts.at(-1);if(p&&line(p+' '+w,'M').length<=W)parts[parts.length-1]+=' '+w;else parts.push(w)}
       const len=x.t.length+parts.length;let b=x.b;if(b>t+.05&&!fr.length){add(new Uint32Array(N),(b-t)*k*1000);t=b}
       parts.forEach((p,i)=>{const end=i===parts.length-1?x.n:b+(x.e-x.b)*(p.length+1)/len;if(end>t+.05){const cols=line(p,'M');add(draw(new Uint32Array(N),cols,Math.max(0,(W-cols.length)>>1)),(end-t)*k*1000);t=end}b=end})}
     return fr}
@@ -468,14 +471,15 @@ function stopSong(){K.run++;K.on=false;K.want=null;K.clock=K.sent=null;clearTime
 /* K.clock: gdzie w zwrotce K.v jest teraz muzyka */
 const beatNow=()=>K.clock?K.clock.beat+(Date.now()-K.clock.at)/1000/spb(K.c):0;
 /* live=true: beat to miejsce, które słychać TERAZ. Panel rusza o wyliczonej chwili, więc tekst trafia w muzykę niezależnie od szybkości łącza. */
+const heavy=(c,v)=>{const n=gif(quant(songFrames(c,v,0))).length/S.rate;return n>6||n>.3*c.bs[v]*spb(c)};
 async function sing(v,beat,live,again2){
   const c=K.c;if(!c?.v.length)return;nyStop();const asked=Date.now();if(busy){K.want=[v,beat,live,asked];return}
   if(T.on)halt();clearTimeout(K.timer);const run=++K.run;K.on=true;$('kstop').disabled=false;awake();
-  let ok=false,late=0;
+  let ok=false,late=0;K.slow=false;if(S.kmode==='scroll'&&heavy(c,Math.min(v,c.v.length-1))){K.slow=true;K.next=null}
   await act('Wysyłam tekst…',async()=>{
     const make=from=>{const q=quant(songFrames(c,v,from));return{q,g:gif(q)}};let from=beat,plan=0,m;
     if(live){while(beat>=c.bs[v]&&v+1<c.v.length){beat-=c.bs[v];v++}
-      K.clock={beat,at:asked};K.v=v;const t=performance.now(),size=make(Math.max(0,Math.min(beat,c.bs[v]-1))).g.length,build=(performance.now()-t)*1.3,need=build+size/S.bps*1150+200;
+      K.clock={beat,at:asked};K.v=v;const t=performance.now(),size=make(Math.max(0,Math.min(beat,c.bs[v]-1))).g.length,build=(performance.now()-t)*1.3,need=build+size/S.rate*1150+200;
       const at=ms=>beat+(ms-asked)/1000/spb(c);plan=Date.now()+need;from=at(plan+S.lat*1000);
       if(from>c.bs[v]-1&&v+1<c.v.length&&S.kauto){beat-=c.bs[v];from-=c.bs[v];v++;K.v=v;K.clock={beat,at:asked}}
       if(from<-.2){const w=(-.2-from)*spb(c)*1000;plan+=w;from=-.2;if(w>800)await sleep(w-600)} // następna zwrotka: nie ucinaj końca poprzedniej
@@ -485,11 +489,11 @@ async function sing(v,beat,live,again2){
     if(live)late=(sentAt-plan)/1000;else{K.v=v;K.clock={beat:from,at:sentAt+S.lat*1000}}
     K.sent={v,beat:from,at:sentAt+S.lat*1000,spb:spb(c)};K.frames=m.q.frames;ok=true;if(S.tab==='song'){show=m.q;fi=0;due=0}
   },'…');
-  if(!ok||run!==K.run)return;say(c.t+(c.timed?'':`, zwrotka ${v+1}`));
+  if(!ok||run!==K.run)return;say(c.t+(c.timed?'':`, zwrotka ${v+1}`)+(K.slow?'. Kawałkami, bo łącze z panelem jest wolne.':''));
   if(late>.7&&!again2)return sing(K.v,beatNow(),true,true); // łącze wolniejsze niż zwykle: popraw raz
   plans(run)}
 function plans(run){clearTimeout(K.timer);const c=K.c,v=K.sent?.v??K.v;if(!S.kauto||!K.clock||v+1>=c.v.length)return;
-  const id=c.t+v+S.kmode+S.kcol;if(K.next?.id!==id)K.next={id,n:gif(quant(songFrames(c,v+1,0))).length};const lead=K.next.n/S.bps*1.15+S.lat+.9,wait=(ofs(c,v+1)-ofs(c,K.v)-beatNow())*spb(c)-lead;
+  const id=c.t+v+S.kmode+K.slow+S.kcol;if(K.next?.id!==id)K.next={id,n:gif(quant(songFrames(c,v+1,0))).length};const lead=K.next.n/S.rate*1.15+S.lat+.9,wait=(ofs(c,v+1)-ofs(c,K.v)-beatNow())*spb(c)-lead;
   K.timer=setTimeout(()=>run===K.run&&K.clock&&sing(v+1,ofs(c,K.v)+beatNow()-ofs(c,v+1),true),Math.max(200,wait*1000))}
 const ofs=(c,v)=>{let b=0;for(let i=0;i<v;i++)b+=c.bs[i];return b}; // początek zwrotki licząc od początku pieśni
 /* o ile sekund panel rozmija się z muzyką */
@@ -498,7 +502,7 @@ let lit='';
 setInterval(()=>{let id='';if(K.c&&K.on&&K.clock){const b=beatNow();let l=0;for(const[a,i]of K.c.ms[K.v])if(a<=b)l=i;id=K.v+'-'+l}
   if(id!==lit){$('ktext').querySelector('.now')?.classList.remove('now');lit=id;if(id)$('ktext').querySelector(`[data-l="${id}"]`)?.classList.add('now')}},200);
 function choose(c,mark){
-  if(K.c!==c){stopSong();K.rate=1;K.frames=null}K.c=c;$('kall').hidden=!!c;$('ksong').hidden=!c;$('kphase').hidden=true;$('khit').hidden=true;$('krow').hidden=!!c?.timed;
+  if(K.c!==c){stopSong();K.rate=1;K.frames=null}K.c=c;K.slow=false;$('kall').hidden=!!c;$('ksong').hidden=!c;$('kphase').hidden=true;$('khit').hidden=true;$('krow').hidden=!!c?.timed;
   if(c){$('ktitle').textContent=c.t;$('ksync').hidden=!(c.n||c.timed);$('khow').textContent=c.timed?'„Od początku” dotknij w chwili, gdy utwór się zaczyna. Gdy już gra, dotknij wersu, który słychać.':'Dotknij wersu, który właśnie słychać. Panel dogoni śpiew.';
     $('ktext').replaceChildren(...c.v.flatMap((st,v)=>{const h=document.createElement('h3');h.textContent=c.timed?clockText(c.at[v]+c.ms[v][0][0]):'Zwrotka '+(v+1);return[h,...st.map((l,i)=>{const b=document.createElement('button');b.textContent=l;b.dataset.l=v+'-'+i;return b})]}));
     $('kv').replaceChildren(...c.v.map((_,v)=>{const b=document.createElement('button');b.textContent=v+1;b.dataset.v=v;return b}));rateUI();if(mark)$('ktext').querySelector(`[data-l="${mark}"]`)?.scrollIntoView({block:'center'})}
@@ -613,26 +617,26 @@ latUI();
 $('akey').value=S.audd||'';$('akey').onchange=()=>{S.audd=$('akey').value.trim();save()};
 
 /* ---------- Sylwester ---------- */
-const NY={on:false,id:0,T:0,seg:null,loop:null,tick:0},SHOW=30000;
+const NY={on:false,id:0,T:0,seg:null,loop:null,tick:0},SHOW=24000;
 const nyYear=()=>{const d=new Date(NY.on?NY.T:Date.now());return NY.on&&NY.test?new Date().getFullYear()+1:NY.on?d.getFullYear():d.getFullYear()+1};
 /* fajerwerki: 6 barw po dwa odcienie + biel, żeby zmieścić się w 16 kolorach panelu */
 const SKY=[0xff2020,0xff9000,0xffe000,0x20e040,0x20a0ff,0xff40d0],DIM=[0x700a0a,0x703800,0x6a5800,0x0a5a18,0x0a3c80,0x701858];
-function fireworks(ms,text,dt=80){ // text(t) → kolumny napisu do nałożenia albo null
+function fireworks(ms,text,dt=100){ // text(t) → kolumny napisu do nałożenia albo null
   const out=[];let P=[],R=[],next=0;
   for(let t=0;t<ms;t+=dt){
-    if(t>=next&&t<ms-900){const big=t<2500;R.push({x:4+Math.random()*56,y:16,vy:-(1.15+Math.random()*.35),top:2+Math.random()*5,c:Math.random()*6|0});if(big)R.push({x:4+Math.random()*56,y:15,vy:-1.5,top:3+Math.random()*4,c:Math.random()*6|0});next=t+(big?260:420)+Math.random()*(big?200:560)}
+    if(t>=next&&t<ms-900){const big=t<2500;R.push({x:4+Math.random()*56,y:16,vy:-(1.4+Math.random()*.4),top:2+Math.random()*5,c:Math.random()*6|0});if(big)R.push({x:4+Math.random()*56,y:15,vy:-1.8,top:3+Math.random()*4,c:Math.random()*6|0});next=t+(big?260:420)+Math.random()*(big?200:560)}
     R=R.filter(r=>{r.y+=r.vy;if(r.y>r.top)return true;const n=16+Math.random()*12|0,kind=Math.random(),c2=kind<.35?(r.c+1+(Math.random()*4|0))%6:r.c,sp=.55+Math.random()*.4;
-      for(let i=0;i<n;i++){const a=i/n*6.283+Math.random()*.2,s=sp*(kind>.8&&i%2?.5:1);P.push({x:r.x,y:r.y,vx:Math.cos(a)*s*1.15,vy:Math.sin(a)*s*.85,c:i%2?r.c:c2,l:0,m:8+Math.random()*5,glit:kind>.65})}P.push({x:r.x,y:r.y,vx:0,vy:0,c:-1,l:0,m:2});return false});
+      for(let i=0;i<n;i++){const a=i/n*6.283+Math.random()*.2,s=sp*(kind>.8&&i%2?.5:1);P.push({x:r.x,y:r.y,vx:Math.cos(a)*s*1.15,vy:Math.sin(a)*s*.85,c:i%2?r.c:c2,l:0,m:7+Math.random()*4,glit:kind>.65})}P.push({x:r.x,y:r.y,vx:0,vy:0,c:-1,l:0,m:2});return false});
     const f=new Uint32Array(N),dot=(x,y,c)=>{x=Math.round(x);y=Math.round(y);if(x>=0&&x<W&&y>=0&&y<H)f[y*W+x]=c};
     for(const r of R){dot(r.x,r.y+1,DIM[1]);dot(r.x,r.y,0xffffff)}
-    P=P.filter(p=>{const ox=p.x,oy=p.y;p.x+=p.vx;p.y+=p.vy;p.vx*=.93;p.vy=p.vy*.93+.035;if(++p.l>p.m)return false;if(p.c<0){for(const[a,b]of[[0,0],[1,0],[-1,0],[0,1],[0,-1]])dot(p.x+a,p.y+b,0xffffff);return true}
+    P=P.filter(p=>{const ox=p.x,oy=p.y;p.x+=p.vx*1.2;p.y+=p.vy*1.2;p.vx*=.915;p.vy=p.vy*.915+.045;if(++p.l>p.m)return false;if(p.c<0){for(const[a,b]of[[0,0],[1,0],[-1,0],[0,1],[0,-1]])dot(p.x+a,p.y+b,0xffffff);return true}
       const k=p.l/p.m;if(k<.6)dot(ox,oy,DIM[p.c]);dot(p.x,p.y,k>.7?(p.glit&&Math.random()<.4?0xffffff:DIM[p.c]):SKY[p.c]);return true});
     const o=text?.(t);if(o){for(let i=0;i<o.l.length;i++)for(let y=0;y<H;y++)if(o.l[i][y])for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)dot(o.x+i+a,y+b+o.y,0);o.l.forEach((col,i)=>{for(let y=0;y<H;y++)if(col[y])dot(o.x+i,y+o.y,o.c)})}
     out.push({f,ms:dt})}
   return out}
 const bigText=s=>{const src=line(s,'S'),o=[];src.forEach(c=>{const d=new Uint32Array(16);for(let y=0;y<8;y++)if(c[y])d[y*2]=d[y*2+1]=1;o.push(d,d)});return o}; // cyfry 16 px
 function wishes(){const l=line((S.wish||'').trim()||'Szczęśliwego Nowego Roku!','L'),y=bigText(String(nyYear())),run=(l.length+W)*32,cyc=6000;
-  return{ms:Math.ceil((cyc+run)/80)*80,at:t=>t<1500?null:t<cyc?{l:y,x:(W-y.length)>>1,y:0,c:0xffffff}:{l,x:W-Math.round((t-cyc)/32),y:1,c:0xffe000}}}
+  return{ms:Math.ceil((cyc+run)/100)*100,at:t=>t<1500?null:t<cyc?{l:y,x:(W-y.length)>>1,y:0,c:0xffffff}:{l,x:W-Math.round((t-cyc)/32),y:1,c:0xffe000}}}
 const nyLoop=()=>{const w=wishes();return fireworks(w.ms,w.at)};
 /* jedna klatka zegara; rem w ms */
 function nyClock(rem){const f=new Uint32Array(N),s=Math.ceil(rem/1000),put2=(l,x,y,c)=>l.forEach((col,i)=>{for(let k=0;k<16;k++)if(col[k]&&x+i>=0&&x+i<W&&k+y<H)f[(k+y)*W+x+i]=c}),mid=l=>(W-l.length)>>1,p=n=>String(n).padStart(2,'0'),h=s/3600|0,m=(s/60|0)%60;
@@ -649,18 +653,18 @@ async function nySend(kind,id){ // wysyła odcinek tak, by na panelu ruszył zgo
   return queue(async()=>{
     if(!NY.on||NY.id!==id)return false;if(!live())await connect();
     const flip=fr=>S.flip?fr.map(({f,ms})=>({f:f.slice().reverse(),ms})):fr;let frames,plan;
-    if(kind==='loop'){frames=NY.loop=nyLoop();plan=NY.T+SHOW-S.lat*1000}
-    else{const show=NY.show||=fireworks(SHOW,wishes().at),len=kind==='final'?1e9:420000,t0=Date.now(),size=gif(quant(flip(nySegment(NY.T-t0,len,show)))).length,build=(Date.now()-t0)*1.4;plan=Date.now()+build+size/S.bps*1150+300;frames=nySegment(NY.T-plan-S.lat*1000,len,show)}
-    const g=gif(quant(flip(frames))),spare=plan-Date.now()-g.length/S.bps*1150-300;if(kind==='loop'&&spare>0)await sleep(Math.min(spare,SHOW));if(!NY.on||NY.id!==id)return false;if(!await sendGif(g,p=>$('bar').style.width=Math.min(100,p*100)+'%',plan))throw Error('noack');
-    $('bar').style.width=0;NY.seg={frames,at:sentAt+S.lat*1000,loop:kind==='loop'};return true})}
+    if(kind==='loop'){frames=NY.loop||=nyLoop();plan=NY.T+SHOW-S.lat*1000}
+    else{const show=NY.show||=fireworks(SHOW,wishes().at),len=kind==='final'?1e9:420000,t0=Date.now(),size=gif(quant(flip(nySegment(NY.T-t0,len,show)))).length,build=(Date.now()-t0)*1.4;plan=Date.now()+build+size/S.rate*1150+300;frames=nySegment(NY.T-plan-S.lat*1000,len,show);if(frames.length<2)return false}
+    const g=gif(quant(flip(frames))),spare=plan-Date.now()-g.length/S.rate*1150-300;if(kind==='loop'&&spare>0)await sleep(Math.min(spare,SHOW));if(!NY.on||NY.id!==id)return false;if(!await sendGif(g,p=>$('bar').style.width=Math.min(100,p*100)+'%',plan))throw Error('noack');
+    $('bar').style.width=0;NY.seg={frames,at:sentAt+S.lat*1000,loop:kind==='loop'};NY.late=(sentAt-plan)/1000;NY.need=g.length/S.rate*1.15+2;return true})}
 async function nyRun(T,test){
   stopSong();hush();const id=++NY.id;Object.assign(NY,{on:true,T,test,seg:null,show:null,loop:null,tick:0});awake();foot();build();
   const mine=()=>NY.on&&NY.id===id,until=async t=>{while(mine()&&Date.now()<t)await sleep(Math.min(400,Math.max(20,t-Date.now())))};
-  const tryTo=async(kind,limit)=>{while(mine()&&Date.now()<limit)try{await nySend(kind,id);return true}catch(e){log('Sylwester: '+(e.message||e));if(mine())say('Brak połączenia z panelem, próbuję ponownie…');await sleep(2500)}return false};
-  while(mine()&&T-Date.now()>95000){if(await tryTo('part',T-95000)&&mine())say('Odliczanie działa. Zostaw stronę otwartą.');await until(Math.min(Date.now()+300000,T-75000));if(T-Date.now()<=95000)break}
+  const tryTo=async(kind,limit)=>{while(mine()&&Date.now()<limit)try{await nySend(kind,id);if(kind!=='loop'&&Math.abs(NY.late)>.35&&mine()&&Date.now()+NY.need*1000<T-11000){log(`Panel ruszył z odchyłką ${NY.late.toFixed(1)} s, wysyłam poprawkę`);say('Wyrównuję zegar panelu…');continue}return true}catch(e){log('Sylwester: '+(e.message||e));if(mine())say('Brak połączenia z panelem, próbuję ponownie…');await sleep(2500)}return false};
+  while(mine()&&T-Date.now()>95000){if(await tryTo('part',T-95000)&&mine())say('Odliczanie działa. Zostaw stronę otwartą.');await until(Math.min(Date.now()+300000,T-80000));if(T-Date.now()<=95000)break}
   if(!mine())return;if(await tryTo('final',T-12000)&&mine())say('Ostatnia prosta! Panel sam wystrzeli o północy.');
   await until(T);if(!mine())return;say('Szczęśliwego Nowego Roku!');bangs();
-  await until(T+SHOW-14000);if(await tryTo('loop',T+3600000)&&mine())say('Fajerwerki i życzenia lecą w kółko.')}
+  NY.loop=nyLoop();await until(T+SHOW-3000-gif(quant(NY.loop)).length/S.rate*1150);if(await tryTo('loop',T+3600000)&&mine())say('Fajerwerki i życzenia lecą w kółko.')}
 function nyStop(){if(!NY.on)return;NY.on=false;NY.id++;NY.seg=null;if(!T.on&&!K.on)lock?.release();foot()}
 function bangs(){if(!S.snd||!audio)return;const n=audio.sampleRate*.7|0,b=audio.createBuffer(1,n,audio.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.exp(-6*i/n);for(let k=0;k<26;k++){const s=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain();s.buffer=b;f.type='lowpass';f.frequency.value=300+Math.random()*900;g.gain.value=.25+Math.random()*.5;s.connect(f).connect(g).connect(audio.destination);s.start(audio.currentTime+k*.45+Math.random()*.3)}navigator.vibrate?.([200,100,200,100,500])}
 /* podgląd i dźwięk co 60 ms */
@@ -673,7 +677,7 @@ const nyText=ms=>{const s=Math.ceil(ms/1000),p=n=>String(n).padStart(2,'0'),d=s/
 setInterval(()=>{if(!NY.on&&S.tab==='ny')$('nyleft').textContent=nyText(nyMid()-Date.now())},250);
 const nyAudio=()=>{try{audio||=new AudioContext();audio.resume()}catch{}};
 function nyButton(test){nyAudio();if(NY.on&&!test){nyStop();return act('Kończę odliczanie…',again||(()=>sendGif(gif(quant(textFrames())),()=>{})),'Zatrzymano odliczanie.')}
-  if(T.on)halt();act('Łączę z panelem…',async()=>{},'Wysyłam odliczanie…').then(()=>{if(live())nyRun(test?Date.now()+60000:nyMid(),!!test)})}
+  if(T.on)halt();act('Łączę z panelem…',async()=>{},'Wysyłam odliczanie…').then(()=>{if(live())nyRun(test?Date.now()+75000:nyMid(),!!test)})}
 $('nytest').onclick=()=>{nyStop();nyButton(true)};
 $('nyfire').onclick=()=>{nyStop();stopSong();if(T.on)halt();const fr=nyLoop(),src=S.flip?fr.map(({f,ms})=>({f:f.slice().reverse(),ms})):fr,g=gif(quant(src));again=()=>sendGif(g,()=>{});if(S.tab==='ny'){show={frames:fr,pal:[0]};fi=0;due=0}act('Wysyłam fajerwerki…',async()=>{if(!await sendGif(g,p=>$('bar').style.width=Math.min(100,p*100)+'%'))throw Error('noack')},'Fajerwerki lecą na panelu')};
 $('wish').value=S.wish;let wt;$('wish').oninput=()=>{S.wish=$('wish').value;save();clearTimeout(wt);wt=setTimeout(()=>{if(!NY.on)build()},500)};
