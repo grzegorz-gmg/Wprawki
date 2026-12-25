@@ -283,7 +283,7 @@ const FONT={"S":{"!":"5e","\"":"0e000e","#":"147f147f14","$":"042a7f2a10","%":"1
 const W=64,H=16,N=W*H,$=i=>document.getElementById(i),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* ---------- stan zapamiętany w telefonie ---------- */
-const S={tab:'text',txt:'Wesołych Świąt!',tcol:'rainbow',move:'scroll',size:'L',speed:6,tool:'pen',zoom:32,pan:0,dcol:'#ff2020',fit:'crop',pos:50,cont:110,dith:true,cstyle:6,h24:true,bri:60,rot:null,tsec:120,players:2,snd:true,auto:false,kcol:'#ffd400',kmode:'scroll',kauto:true,own:[],lang:'pl',audd:'',rate:2000,chunk:509,lat:1,guard:true,more:false,wish:'Szczęśliwego Nowego Roku!',wp:{n:'Warszawa',la:52.23,lo:21.01},wx:['date','feel','rain','air','tom'],wsec:5,wclk:true,wd:null,st:'chill',wdur:0,wtime:'15:00',hw:'Wesołych Świąt!\nZdrowia i spokoju!\nDużo radości!\nSpełnienia marzeń!',hn:'',hx:['tree','town','ride','fire','gift','santa','man','star','sing','play'],hm:'live',hcap:90000,hv:0,art:null};
+const S={tab:'text',txt:'Wesołych Świąt!',tcol:'rainbow',move:'scroll',size:'L',speed:6,tool:'pen',zoom:32,pan:0,dcol:'#ff2020',fit:'crop',pos:50,cont:110,dith:true,cstyle:6,h24:true,bri:60,rot:null,tsec:120,players:2,snd:true,auto:false,kcol:'#ffd400',kmode:'scroll',kauto:true,own:[],lang:'pl',audd:'',rate:2000,chunk:509,lat:1,guard:true,more:false,wish:'Szczęśliwego Nowego Roku!',wp:{n:'Warszawa',la:52.23,lo:21.01},wx:['date','feel','rain','air','tom'],wsec:5,wclk:true,wd:null,st:'chill',wdur:0,wtime:'15:00',hw:'Wesołych Świąt!\nZdrowia i spokoju!\nDużo radości!\nSpełnienia marzeń!',hn:'',hx:['tree','town','ride','fire','gift','santa','man','star','sing','play'],hm:'live',hcap:90000,hv:0,hf:'',art:null};
 try{Object.assign(S,JSON.parse(localStorage.getItem('panel-led')||'{}'))}catch{}
 let saveT;const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('panel-led',JSON.stringify(S))}catch{}},300)};
 let art=Uint32Array.from({length:N},(_,i)=>S.art?.[i]|0);
@@ -924,6 +924,10 @@ $('wkset').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(!k)retur
 $('wtime').value=S.wtime;$('wtime').onchange=()=>{S.wtime=$('wtime').value;save();wkRe()};
 setInterval(()=>{if(WK.until&&WK.until!==WK.told&&Date.now()>=WK.until&&wkLive()){WK.told=WK.until;navigator.vibrate?.([200,100,200]);say(`Minęła ${hm(WK.until)}, a na panelu dalej: ${WORK[S.st].n.toLowerCase()}. Zmień status.`)}},5000);
 
+const STAMP={Serce:'..rr...rr..|.rrrr.rrrr.|rprrrrrrrrr|rprrrrrrrrr|rrrrrrrrrrr|.rrrrrrrrr.|..rrrrrrr..|...rrrrr...|....rrr....|.....r.....',
+Choinka:'......y......|.....yyy.....|......g......|.....ggg.....|....gggrg....|...ggggggg...|.....ggg.....|....rgggg....|...gggggyg...|..ggggggggg..|....ggggg....|...ggyggggg..|..ggggggrggg.|.ggrgggggggg.|......n......|......n......',
+Buźka:'....yyyyyy....|..yyyyyyyyyy..|.yyyyyyyyyyyy.|.yyykyyyykyyy.|yyyykyyyykyyyy|yyyykyyyykyyyy|yyyyyyyyyyyyyy|yyyyyyyyyyyyyy|yyykyyyyyykyyy|.yyykyyyykyyy.|.yyyykkkkyyyy.|..yyyyyyyyyy..|....yyyyyy....',
+Śnieżka:'......w......|..w...w...w..|...w.www.w...|....w.w.w....|..w..www..w..|...w.www.w...|wwwwwwwwwwwww|...w.www.w...|..w..www..w..|....w.w.w....|...w.www.w...|..w...w...w..|......w......'};
 /* ---------- święta: samograj ---------- */
 const XC={w:0xffffff,r:0xff2020,R:0x900c0c,g:0x18c040,G:0x0a6a28,y:0xffd400,o:0xff7a00,n:0x8a4a14,s:0xffb080,i:0x60c0ff,p:0xff40a0,a:0x8090a8,b:0x1030a0,k:0};
 const XS={
@@ -1021,6 +1025,7 @@ const SCENE={
      for(let k=0;k<4;k++){const h=i-88-k*6;if(h>=0&&h<18)blit(f,XS.heart2,(k%2?56:10)+Math.sin(h/2.5+k)*1.5,7-h*.8)}}
    for(let k=sp.length;k--;){const q=sp[k];q.x+=q.vx;q.y+=q.vy;if(--q.n<0)sp.splice(k,1);else xdot(f,q.x,q.y,q.c)}
    const jump=joy&&i%8<4?1:0;blit(f,back(XS.sheep[0]),53,11-(joy&&i%8>3?1:0));blit(f,XS.sheep[0],4,11-jump)})}]};
+SCENE.story=['Rodzinna choinka (opowieść)',()=>{const parts=STORY.map(p=>p()),all=parts.flat();all.parts=parts;return all}];
 const DOG1={1:XC.s,2:XC.n},DOG2={1:XC.w,2:XC.a},back=q=>q.split('|').map(r=>[...r].reverse().join('')).join('|');
 /* plansze z tekstem: słowa po kawałku, w ramce z migających lampek */
 const BULB=['r','y','g','i','p'].map(k=>XC[k]);
@@ -1034,15 +1039,60 @@ function card(t,opt={}){const fr=[];let tick=rnd(5)|0;pages(t).forEach((p,k)=>{l
   for(const y of[-9,-4]){const f=new Uint32Array(N);bulbs(f,tick>>1);const g=new Uint32Array(N);put(g,l,x0,c,dy+y);for(let q=W;q<15*W;q++)if(g[q])f[q]=g[q];fr.push({f,ms:70})}
   const n=Math.max(4,Math.round((900+p.length*120)/340));for(let i=0;i<n;i++){const f=new Uint32Array(N);dec(f);put(f,l,x0,c,dy);if(ic)blit(f,XS[opt.icon==='heart'&&i%2?'heart2':opt.icon],opt.icon==='note'?3:2,opt.icon==='note'?5+(i%2):5);fr.push({f,ms:340})}});return fr}
 const GAMES=['Kto zna dowcip?','Wspólne zdjęcie!','Toast za gospodarzy!','Kto chce dokładkę?','Przytul kogoś!','Czas na kolędę!','Kto dziś zmywa?'];
-const HX={on:false,id:0,seg:null,next:0,anim:[],cards:[],turn:0,pv:null,dirty:false};
+/* Rodzinna choinka: pięć odsłon, zawsze po kolei */
+const FAM={dad:{h:'n',c:'b',l:'a'},mum:{h:'o',c:'g',l:'G',long:1},girl:{h:'n',c:'p',l:'w',kid:1,long:1},boy:{h:'y',c:'r',l:'b',kid:1},gran:{h:'w',c:'i',l:'a',long:1},grandpa:{h:'a',c:'R',l:'n'}};
+function body1(f,who,x,y,{arms=0,step=0,sit=0}={}){const o=FAM[who],C=k=>XC[k],row=(q,s)=>[...s].forEach((c,i)=>{if(c!=='.')xdot(f,x+i,y+q,c==='h'?C(o.h):c==='c'?C(o.c):c==='l'?C(o.l):XC[c])});
+  const T=['.hhh.','hhhhh','hkskh',o.long?'hsssh':'.sss.',o.long&&!o.kid?'hccch':'.ccc.'];T.forEach((s,q)=>row(q,s));
+  const n=o.kid?6:8;for(let q=5;q<n;q++)row(q,o.long&&q===n-1?'ccccc':arms||q!==n-1-(o.kid?0:1)?(o.kid?'.ccc.':'ccccc'):'.ccc.');
+  if(arms){xdot(f,x-1,y+3,C('s'));xdot(f,x+5,y+3,C('s'));xdot(f,x-1,y+4,C(o.c));xdot(f,x+5,y+4,C(o.c))}else{xdot(f,x,y+n-1,C('s'));xdot(f,x+4,y+n-1,C('s'))}
+  if(!sit){const s=step&1;row(n,o.long?'.l.l.':'.lll.');for(let q=n+1;q<(o.kid?9:11);q++)row(q,s?'l...l':'.l.l.')}}
+/* leżąca choinka: czubek z lewej */
+const lying=(f,x,y,L,h)=>{for(let i=0;i<L;i++){const w=Math.round(Math.min(h,.6+i/L*h+(i%4)*.3-.4));for(let k=-w;k<=w;k++)xdot(f,x+i,y+k,(i+k)%4?XC.G:XC.g)}for(let i=0;i<3;i++)xdot(f,x+L+i,y,XC.n)};
+const TREE=STAMP.Choinka.split('|'),BALL=[];TREE.forEach((r,y)=>[...r].forEach((c,x)=>{if(y>1&&(c==='r'||c==='y'))BALL.push([x,y])}));
+function tree1(f,x0,i,n=99,star=true,wave=true){const B=['r','y','i','p'].map(k=>XC[k]);TREE.forEach((r,y)=>[...r].forEach((c,x)=>{if(c==='.'||y<2&&!star&&c==='y')return;const b=BALL.findIndex(q=>q[0]===x&&q[1]===y);xdot(f,x0+x,y-1,b>=0?b<n?B[wave?(b+(i>>1))%4:b%4]:XC.G:c==='g'?(x+y)%5?XC.G:XC.g:c==='n'?XC.n:i%4<2?XC.y:XC.w)}))}
+const box1=(f,x,y,c,w=5,h=4)=>{for(let a=0;a<w;a++)for(let b=0;b<h;b++)xdot(f,x+a,y+b,a===w>>1||b===0?XC.y:XC[c])};
+const STORY=[
+ // 1. targ z choinkami
+ ()=>{const s=flakes(9);return reel(60,130,(f,i)=>{s(f,i,15);for(let x=0;x<W;x++)f[15*W+x]=XC.w;for(let x=28;x<W;x+=2)xdot(f,x,Math.round(1+Math.sin((x-28)/36*Math.PI*3)**2),BULB[(x/2+(i>>2)|0)%5]);
+   const got=i>=36,xs=[32,42,52];xs.forEach((x,q)=>{if(q!==1||!got)blit(f,XS.fir,x+(q===1&&i>26?(i&1?1:-1)*.5:0),6)});
+   if(!got){const w=Math.min(1,i/20),d=-10+w*32,g=-2+w*32,hop=i>20&&i%6<3?2:0;body1(f,'dad',d-1,4,{step:i<20?i>>1:0,arms:i>28?1:0});body1(f,'girl',g+5-hop*0,6-hop,{step:i<20?(i>>1)+1:0,arms:i>20?1:0});if(i>20&&i<34)blit(f,i>>1&1?XS.heart:XS.heart2,24,-1)}
+   else{const t=i-36,x=21-t*1.55;lying(f,x-7,2,20,2);body1(f,'dad',x-1,4,{step:i>>1,arms:1});body1(f,'girl',x+9,6-(i%4<2?1:0),{step:(i>>1)+1,arms:1})}})},
+ // 2. droga do domu
+ ()=>{const s=flakes(8);return reel(60,120,(f,i)=>{const go=Math.min(i,44)*2.4,stop=i>=44;
+   for(const[x,k]of[[6,'f'],[30,'h'],[52,'f'],[62,'f'],[88,'h'],[112,'f'],[152,'H']]){const X=x-go+(k==='H'?0:0);if(X>-14&&X<W){if(k==='f')blit(f,XS.fir,X,6);else blit(f,XS.house,X,6,{1:XC.y,2:XC.y,3:XC.y,4:XC.y})}}
+   s(f,i,15);for(let x=0;x<W;x++)f[15*W+x]=(x+Math.round(go))%6<3?XC.a:XC.w;const X=14,Y=6-(stop?0:i%5===0?1:0);lying(f,X+1,Y-3,19,2);
+   blit(f,'......rrrrrrrrrr........|.....riiiiriiiiir.......|....riiiiiriiiiiir......|...rriiiiiriiiiiirr.....|.rrrrrrrrrrrrrrrrrrrrrr.|rrrrrrrrrrrrrrrrrrrrrrry|RrrrrrrrrrrrrrrrrrrrrrrR|.RRRRRRRRRRRRRRRRRRRRRR.|........................',X,Y);
+   for(const[x,h,c]of[[6,'n','p'],[12,'n','b']]){for(let a=0;a<3;a++){xdot(f,X+x+a,Y+1,XC[h]);xdot(f,X+x+a,Y+2,XC.s);xdot(f,X+x+a,Y+3,XC[c])}xdot(f,X+x+2,Y+2,XC.k)}
+   for(const x of[4,17])for(let a=0;a<4;a++)for(let b=0;b<4;b++){if((a===0||a===3)&&(b===0||b===3))continue;xdot(f,X+x+a,11+b,(a===1||a===2)&&(b===1||b===2)?(!stop&&(i+a+b)%2?XC.a:XC.w):XC.a)}
+   for(let k=0;k<6;k++)if(!stop||i%4<2)xdot(f,X+25+k,Y+5+(k>3&&k%2),XC.y);if(!stop&&i%3===0)xdot(f,X-2,12,XC.a);if(stop)blit(f,i>>1&1?XS.heart:XS.heart2,40,0)})},
+ // 3. cztery osoby ubierają choinkę
+ ()=>reel(72,140,(f,i)=>{for(let x=0;x<W;x++)f[15*W+x]=XC.n;const n=Math.min(BALL.length,Math.floor(i/44*BALL.length)),end=i>=46,fly=Math.min(1,Math.max(0,(i-52)/8)),done=i>=60;tree1(f,25,i,n,done,done);
+   const up=k=>(i+k*3)%8<4?1:0,bob=k=>!end&&up(k)?1:0;const near=k=>up(k)?2:0;
+   body1(f,'mum',11+near(0),4,{arms:end?done&&up(0):up(0)});if(!end)body1(f,'girl',18+near(1)*.5,6-bob(1),{arms:up(1)});
+   body1(f,'boy',end?55:42-near(2)*.5,6-(done&&up(2)?2:bob(2)),{arms:end?done:up(2)});const dx=end?46:50-near(3);body1(f,'dad',dx,4,{arms:end||up(3)});
+   if(!end)[[17,0],[24,1],[40,2],[48,3]].forEach(([x,k])=>{if(up(k))xdot(f,x,k===0||k===3?6:8,BULB[(k+(i>>3))%5])});
+   else{body1(f,'girl',40,i<49?3:1,{arms:1,step:i>>2});if(!done){const X=38-fly*7,Y=3-fly*3.4;for(const[a,b]of[[0,0],[1,0],[-1,0],[0,1],[0,-1]])xdot(f,X+a,Y+b,a||b?XC.y:XC.w)}else for(let k=0;k<7;k++)if((k+i)%2)xdot(f,31+Math.cos(k*.9+i)*(4+(i-60)*.9),2+Math.sin(k*.9+i)*(2+(i-60)*.5),k%2?XC.y:XC.w)}}),
+ // 4. choinka błyszczy
+ ()=>{const sp=Array.from({length:22},()=>[rnd(W),rnd(14),rnd(8)|0,one([XC.y,XC.w,XC.i,XC.p])]);return reel(32,200,(f,i)=>{for(let x=0;x<W;x++)f[15*W+x]=XC.n;for(const[x,y,q,c]of sp){const k=(i+q)%8;if(Math.abs(x-31)<9)continue;if(k<3)xdot(f,x,y,c);if(k===1)for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]])xdot(f,x+a,y+b,XC.a)}
+   if(i>>2&1)for(const[a,b]of[[24,0],[38,0],[22,2],[40,2],[26,3],[36,3]])xdot(f,a,b,XC.y);tree1(f,25,i);[[17,'r',6],[40,'g',12],[10,'i',18],[47,'p',22]].forEach(([x,c,t])=>{if(i>=t)box1(f,x,i<t+2?8:11,c,6,4)})})},
+ // 5. sześć osób przy stole i prezent dla babci
+ ()=>reel(84,140,(f,i)=>{for(let x=0;x<W;x++)f[15*W+x]=XC.n;tree1(f,49,i);const up=i>=14,pick=i>=26,give=i>=54,nod=k=>(i+k*5)%14<3?1:0;
+   box1(f,58,11,'i',5,4);if(!pick)box1(f,46,11,'r',5,4);
+   ['gran','grandpa','mum','dad','boy','girl'].forEach((w,k)=>{if(w==='girl'&&up)return;const glad=i>=60&&w!=='gran';body1(f,w,1+k*7,(FAM[w].kid?3:2)-(glad?(i+k*2)%6<3?1:0:nod(k)),{sit:1,arms:(w==='gran'&&i>=56)||glad&&(i+k*2)%6<3?1:0})});
+   for(let x=0;x<44;x++){for(let y=10;y<13;y++)f[y*W+x]=y===12&&x%4===1?XC.r:XC.w;f[9*W+x]=0}for(const x of[2,41])for(let y=13;y<15;y++)f[y*W+x]=XC.n;
+   for(const[x,c]of[[3,'r'],[10,'y'],[17,'r'],[25,'g'],[32,'r'],[39,'y']]){xdot(f,x,9,XC[c]);xdot(f,x+1,9,XC[c])}for(const x of[14,28]){xdot(f,x,9,XC.R);xdot(f,x,8,i%3?XC.y:XC.o)}
+   if(up){const x=i<24?36+(i-14)*.6:i<28?42:Math.max(9,42-(i-28)*1.35),walk=i<24||i>=28&&x>9;body1(f,'girl',x,6-(i>=60&&i%6<3?1:0),{step:walk?i>>1:0,arms:pick});
+     if(pick&&!give)box1(f,x-5,i<28?9:7,'r',5,4);if(give){const u=Math.min(1,(i-54)/5);box1(f,4-u*3,7-u*0,'r',5,4)}
+     if(i>=58)for(let k=0;k<3;k++){const h=(i-58-k*6);if(h>=0&&h<16)blit(f,k%2?XS.heart:XS.heart2,37+Math.sin(h/2)*1.2,3-h*.5)}}})];
+const HX={hold:[],on:false,id:0,seg:null,next:0,anim:[],cards:[],turn:0,pv:null,dirty:false};
 const lines=t=>(t||'').split(/\n/).map(x=>x.trim()).filter(Boolean),guests=()=>(S.hn||'').split(/[\n,;]/).map(x=>x.trim()).filter(Boolean);
 const seen={},pull=(key,make)=>{if(!HX[key]?.length){const d=HX[key]=mix(make());if(d.length>2&&d.slice(0,2).includes(seen[key]))d.push(...d.splice(0,2))}return seen[key]=HX[key].shift()};
-function hxAnim(){const k=pull('anim',()=>Object.keys(SCENE).filter(x=>S.hx.includes(x)));if(!k)return null;const fr=SCENE[k][1]();return MIRROR.includes(k)&&Math.random()<.5?fr.map(({f,ms})=>{const o=new Uint32Array(N);for(let y=0;y<H;y++)for(let x=0;x<W;x++)o[y*W+x]=f[y*W+W-1-x];return{f:o,ms}}):fr}
+function hxAnim(){const f=HX.on&&S.hf;if(f){S.hf='';save()}const k=f&&S.hx.includes(f)?f:pull('anim',()=>Object.keys(SCENE).filter(x=>S.hx.includes(x)));if(!k)return null;const fr=SCENE[k][1]();return MIRROR.includes(k)&&Math.random()<.5?fr.map(({f,ms})=>{const o=new Uint32Array(N);for(let y=0;y<H;y++)for(let x=0;x<W;x++)o[y*W+x]=f[y*W+W-1-x];return{f:o,ms}}):fr}
 const MIRROR=['ride','train','angel','kings','cat','star','town','baby'];
 const KIND={wish:()=>{const t=pull('wish',()=>lines(S.hw));return card(t,{k:rnd(4)|0})},name:()=>card(pull('name',guests),{icon:'heart',c:XC.w}),
  sing:()=>[...card('Śpiewamy!',{icon:'note',c:XC.i}),...card(pull('carol',()=>CAROLS.filter(c=>c.l==='pl').map(c=>c.t)),{c:XC.y})],play:()=>card(pull('game',()=>GAMES),{c:XC.p})};
 function hxCard(){const k=pull('kind',()=>[...lines(S.hw).length?['wish','wish','wish']:[],...guests().length?['name','name']:[],...S.hx.includes('sing')?['sing']:[],...S.hx.includes('play')?['play']:[]]);return k?KIND[k]():null}
-function hxBlock(cap){const out=[];let size=0,none=0;for(let i=0;i<80&&none<4;i++){const h=HX.hold;HX.hold=null;const fr=h||((HX.turn++)%2?hxCard():hxAnim());if(!fr){none++;continue}none=0;const s=gif(quant(fr)).length;if(out.length&&size+s>cap){HX.hold=fr;break}size+=s;out.push(...fr)}
+function hxBlock(cap){const out=[];let size=0,none=0;for(let i=0;i<80&&none<4;i++){let fr=HX.hold.shift()||((HX.turn++)%2?hxCard():hxAnim());if(!fr){none++;continue}none=0;if(fr.parts){HX.hold.unshift(...fr.parts.slice(1));fr=fr.parts[0]}const s=gif(quant(fr)).length;if(out.length&&size+s>cap){HX.hold.unshift(fr);break}size+=s;out.push(...fr)} // odsłony opowieści idą po kolei, także przez granicę zestawów
   return out.length?out:card('Wesołych Świąt!')}
 const span=fr=>fr.reduce((a,x)=>a+x.ms,0);
 /* Panel kasuje starą animację, gdy odbiera nową. Jeśli stara pętla skończy się w trakcie, nie ma czego powtórzyć i widać napis „LED”.
@@ -1077,8 +1127,9 @@ async function hxDraw(){const g=guests();if(g.length<2)return say('Wpisz co najm
 $('hset').innerHTML=[...Object.entries(SCENE).map(([k,v])=>[k,v[0]]),['sing','Śpiewamy!'],['play','Zabawy przy stole']].map(([k,n])=>`<button data-k="${k}">${n}</button>`).join('');
 if(S.hv<2)S.hx=[...new Set([...S.hx,'balls','train','cookie','candle','carp','bells','angel','kings','roof','cat','flake','soup'])];
 if(S.hv<3){S.hx=[...new Set([...S.hx,'dog','dogs'])]}
-if(S.hv<4){S.hx=[...new Set([...S.hx,'baby'])];S.hv=4}
-const hxUI=()=>{$('hcount').textContent=`${S.hx.length} z ${$('hset').children.length}`;$('hset').querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-pressed',S.hx.includes(b.dataset.k)));$('hdraw').disabled=guests().length<2},hxTouch=()=>{save();hxUI();for(const k of['anim','wish','name','kind'])HX[k]=[];HX.hold=null;HX.pv=null;if(HX.on)HX.dirty=true};
+if(S.hv<4){S.hx=[...new Set([...S.hx,'baby'])]}
+if(S.hv<5){S.hx=[...new Set([...S.hx,'story'])];S.hv=5;S.hf='story'} // nowość pokaż na początku
+const hxUI=()=>{$('hcount').textContent=`${S.hx.length} z ${$('hset').children.length}`;$('hset').querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-pressed',S.hx.includes(b.dataset.k)));$('hdraw').disabled=guests().length<2},hxTouch=()=>{save();hxUI();for(const k of['anim','wish','name','kind'])HX[k]=[];HX.hold=[];HX.pv=null;if(HX.on)HX.dirty=true};
 $('hall').onclick=()=>{const all=[...$('hset').children].map(b=>b.dataset.k);S.hx=S.hx.length===all.length?[]:all;hxTouch()};
 $('hset').onclick=e=>{const k=e.target.dataset?.k;if(!k)return;S.hx=S.hx.includes(k)?S.hx.filter(x=>x!==k):[...S.hx,k];hxTouch()};
 for(const[id,key]of[['hw','hw'],['hn','hn']]){let t;$(id).value=S[key];$(id).oninput=()=>{S[key]=$(id).value;save();hxUI();clearTimeout(t);t=setTimeout(hxTouch,2500)}}
@@ -1133,10 +1184,7 @@ $('undo').onclick=()=>{future.push(art);art=past.pop();done()};
 $('redo').onclick=()=>{past.push(art);art=future.pop();done()};
 $('wipe').onclick=()=>{mark();art=new Uint32Array(N);done()};
 const INK={r:0xff2020,p:0xffb0b0,g:0x18c040,d:0x0a7a28,y:0xffd400,n:0x7a4010,k:0x201000,w:0xffffff};
-const STAMP={Serce:'..rr...rr..|.rrrr.rrrr.|rprrrrrrrrr|rprrrrrrrrr|rrrrrrrrrrr|.rrrrrrrrr.|..rrrrrrr..|...rrrrr...|....rrr....|.....r.....',
-Choinka:'......y......|.....yyy.....|......g......|.....ggg.....|....gggrg....|...ggggggg...|.....ggg.....|....rgggg....|...gggggyg...|..ggggggggg..|....ggggg....|...ggyggggg..|..ggggggrggg.|.ggrgggggggg.|......n......|......n......',
-Buźka:'....yyyyyy....|..yyyyyyyyyy..|.yyyyyyyyyyyy.|.yyykyyyykyyy.|yyyykyyyykyyyy|yyyykyyyykyyyy|yyyyyyyyyyyyyy|yyyyyyyyyyyyyy|yyykyyyyyykyyy|.yyykyyyykyyy.|.yyyykkkkyyyy.|..yyyyyyyyyy..|....yyyyyy....',
-Śnieżka:'......w......|..w...w...w..|...w.www.w...|....w.w.w....|..w..www..w..|...w.www.w...|wwwwwwwwwwwww|...w.www.w...|..w..www..w..|....w.w.w....|...w.www.w...|..w...w...w..|......w......'};
+
 $('stamps').replaceChildren(...Object.entries(STAMP).map(([k,t])=>{const b=document.createElement('button'),c=document.createElement('canvas'),g=c.getContext('2d'),q=t.split('|');b.dataset.v=k;c.width=q[0].length;c.height=q.length;q.forEach((l,y)=>[...l].forEach((ch,x)=>{if(INK[ch]!=null){g.fillStyle='#'+INK[ch].toString(16).padStart(6,'0');g.fillRect(x,y,1,1)}}));b.append(c,k);return b}));
 $('stamps').onclick=e=>{const k=e.target.closest('button')?.dataset.v;if(!k)return;mark();const r=STAMP[k].split('|'),x0=S.pan+(S.zoom-r[0].length>>1),y0=H-r.length>>1;r.forEach((l,y)=>[...l].forEach((c,x)=>INK[c]&&dot(x0+x,y0+y,INK[c])));done()};
 
