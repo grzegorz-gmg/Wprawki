@@ -385,7 +385,7 @@ async function connect(){
   if(!navigator.bluetooth)throw Error('nobt');
   if(!dev){ // okno wyboru musi się otworzyć od razu po dotknięciu przycisku
     dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'LED_BLE'}],optionalServices:[uid('fa00'),uid('00fa'),uid('ae00')]});
-    dev.addEventListener('gattserverdisconnected',()=>{tx=null;for(const w of[...waits])w.ok(null);log('Rozłączono');showCon()})}
+    dev.addEventListener('gattserverdisconnected',()=>{tx=null;for(const w of[...waits])w.ok(null);listed=null;log('Rozłączono');showCon()})}
   for(let tr=1;;tr++)try{
     showCon('Łączę…');log('Łączę z '+dev.name);
     const srv=await dev.gatt.connect();let rx,out;
@@ -398,7 +398,7 @@ async function connect(){
     if(!live())throw Error('lost');log('Połączono');showCon();return
   }catch(e){log('Błąd: '+(e.message||e));tx=null;try{dev.gatt.disconnect()}catch{}showCon();if(tr>=2)throw e;await sleep(900)}}
 /* Dwa znane warianty ramek: 1) sprawdzony na ACT1033, zapis w pamięci nr 1; 2) sprawdzony na bliźniaczym ACT1025 */
-const MODES=[{win:12288,tail:[2,1]},{win:4096,tail:[0,0x65]}];let mode=0,sentAt=0;
+const MODES=[{win:12288,tail:[2,1]},{win:4096,tail:[0,0x65]}];let mode=0,sentAt=0,listed=null;
 async function push(g,m,onp,plan){const t0=Date.now();let idle=0;
   const file=new Uint8Array(g.length+4);file.set(g);crypto.getRandomValues(file.subarray(g.length)); // identyczny plik wysłany dwa razy psuje animację
   const sum=crc(file),n=Math.ceil(file.length/m.win);let r;
@@ -413,6 +413,7 @@ async function push(g,m,onp,plan){const t0=Date.now();let idle=0;
   return!!r&&(r[4]===3||n===1)}
 async function sendGif(g,onp,plan,once){
   log(`Wysyłam GIF ${g.length} B`);
+  if(mode===0&&!listed){const a=await cmd([7,0,8,0x80,1,0,1]);log('Tylko nasz schowek: '+(a?'tak':'brak odpowiedzi'));listed=true} // inaczej w kolejce mogą być puste schowki, a pusty to napis „LED”
   for(let t=0;t<3;t++){if(await push(g,MODES[mode],onp,plan))return true;
     if(once){log('Panel nie przyjął dużego pliku');dev.gatt.disconnect();await sleep(800);await connect();return false}
     if(!t&&chunk>244){log('Brak potwierdzenia, wracam do porcji 244 B');chunk=S.chunk=244;save();dev.gatt.disconnect();await sleep(800);await connect();continue} // za duże porcje: zacznij od czystego połączenia
@@ -583,7 +584,7 @@ async function sing(v,beat,live,again2){
   if(T.on)halt();clearTimeout(K.timer);const run=++K.run;K.on=true;$('kstop').disabled=false;awake();
   let ok=false,late=0;K.slow=false;if(S.kmode==='scroll'&&heavy(c,Math.min(v,c.v.length-1))){K.slow=true;K.next=null}
   await act('Wysyłam tekst…',async()=>{
-    const make=from=>{const q=quant(songFrames(c,v,from));return{q,g:gif(q)}};let from=beat,plan=0,m;
+    const make=from=>{const fr=songFrames(c,v,from);if(S.kauto&&v+1<c.v.length)fr.push({f:new Uint32Array(N),ms:8000});const q=quant(fr);return{q,g:gif(q)}};let from=beat,plan=0,m;
     if(live){while(beat>=c.bs[v]&&v+1<c.v.length){beat-=c.bs[v];v++}
       K.clock={beat,at:asked};K.v=v;const t=performance.now(),size=make(Math.max(0,Math.min(beat,c.bs[v]-1))).g.length,build=(performance.now()-t)*1.3,need=build+size/S.rate*1150+200;
       const at=ms=>beat+(ms-asked)/1000/spb(c);plan=Date.now()+need;from=at(plan+S.lat*1000);
@@ -1044,10 +1045,19 @@ function hxCard(){const k=pull('kind',()=>[...lines(S.hw).length?['wish','wish',
 function hxBlock(cap){const out=[];let size=0,none=0;for(let i=0;i<80&&none<4;i++){const h=HX.hold;HX.hold=null;const fr=h||((HX.turn++)%2?hxCard():hxAnim());if(!fr){none++;continue}none=0;const s=gif(quant(fr)).length;if(out.length&&size+s>cap){HX.hold=fr;break}size+=s;out.push(...fr)}
   return out.length?out:card('Wesołych Świąt!')}
 const span=fr=>fr.reduce((a,x)=>a+x.ms,0);
-const room=(fr,cap)=>Math.max(9000,Math.min(cap,(span(fr)/1000-3)*S.rate/1.15)); // tyle bajtów zdąży dojść, zanim pętla się skończy
+/* Panel kasuje starą animację, gdy odbiera nową. Jeśli stara pętla skończy się w trakcie, nie ma czego powtórzyć i widać napis „LED”.
+   Dlatego na końcu jest zapas z gwiazdkami, a podmiana wypada GAP przed końcem i nigdy nie zahacza o początek pętli. */
+const GAP=3500,TAIL=6000,room=(fr,cap)=>Math.max(9000,Math.min(cap,((span(fr)-GAP)/1000-2)*S.rate/1.15));
+const spare=()=>{const st=Array.from({length:16},()=>[rnd(W),rnd(H),rnd(9)|0,one([XC.w,XC.y,XC.i,XC.a])]);return reel(TAIL/500,500,(f,i)=>{for(const[x,y,q,c]of st)if((i+q)%3)xdot(f,x,y,c)})};
 async function hxSend(id,cap){return queue(async()=>{if(!HX.on||HX.id!==id)return;if(!live()){say('Łączę z panelem…');await connect();say('Połączono, dosyłam sceny…')}
-  const now=HX.dirty;HX.dirty=false;const fr=hxBlock(S.hm==='solo'?cap:HX.seg?room(HX.seg.frames,cap):Math.min(cap,18000)),g=gif(quant(fr)),need=g.length/S.rate*1150+400;let plan;if(HX.seg&&!now){const L=span(HX.seg.frames),q=Math.ceil((Date.now()+need-HX.seg.at+S.lat*1000)/L);plan=HX.seg.at+q*L-S.lat*1000;if(plan-Date.now()-need>25000)plan=undefined}
-  if(!await sendGif(g,p=>$('bar').style.width=Math.min(100,p*100)+'%',plan,g.length>40000))throw Error('noack');$('bar').style.width=0;HX.seg={frames:fr,at:sentAt+S.lat*1000};HX.next=HX.seg.at+span(fr)-(room(fr,cap)/S.rate*1150+400)-300})}
+  const now=HX.dirty;HX.dirty=false;const solo=S.hm==='solo',fr=hxBlock(solo?cap:HX.seg?room(HX.seg.frames,cap):Math.min(cap,18000));if(!solo)fr.push(...spare());
+  const g=gif(quant(fr)),need=g.length/S.rate*1150+400;let plan;
+  if(HX.seg){const L=span(HX.seg.frames),t0=HX.seg.sent,q=Math.floor((Date.now()-t0)/L);let end=t0+(q+1)*L;
+    if(Date.now()+need>end-1000){const t=end+300;end+=L;while(Date.now()<t){await sleep(Math.min(200,t-Date.now()));if(!HX.on||HX.id!==id)return}} // nie zdąży w tej pętli: zacznij z początkiem następnej
+    if(!now)plan=end-GAP}
+  const from=Date.now();if(!await sendGif(g,p=>$('bar').style.width=Math.min(100,p*100)+'%',plan,g.length>40000))throw Error('noack');$('bar').style.width=0;
+  if(HX.seg){const L=span(HX.seg.frames);HX.sw={a:(from-HX.seg.sent)/L,b:(sentAt-HX.seg.sent)/L,L};log(`Podmiana ${((L-(sentAt-HX.seg.sent)%L)/1000).toFixed(1)} s przed końcem pętli`)}
+  HX.seg={frames:fr,at:sentAt+S.lat*1000,sent:sentAt};HX.next=sentAt+span(fr)-GAP-(room(fr,cap)/S.rate*1150+400)-300})}
 async function hxRun(){wxStop();nyStop();stopSong();hush();const id=++HX.id,solo=S.hm==='solo';Object.assign(HX,{on:true,seg:null,dirty:false});awake();foot();const mine=()=>HX.on&&HX.id===id;let fail=0,cap=solo?S.hcap:Math.max(12000,Math.min(30000,S.rate*14));
   while(mine()){try{if(!HX.seg)say(solo?'Wysyłam całą pętlę, to potrwa do minuty…':'Wysyłam pierwsze sceny…');await hxSend(id,cap);fail=0;if(!mine())return;
       if(solo){const m=Math.max(1,Math.round(span(HX.seg.frames)/6e4));HX.on=false;lock?.release();foot();return say(`Pętla ok. ${m} min gra sama. Możesz zamknąć stronę.`)}say('Święta grają. Zostaw stronę otwartą, sceny będą się zmieniać.')}
@@ -1063,7 +1073,7 @@ async function hxDraw(){const g=guests();if(g.length<2)return say('Wpisz co najm
   const lead=span(fr);for(let i=0;i<30;i++){const f=show1(win,i%2?XC.y:XC.w);bulbs(f,i);for(let k=0;k<(i<16?14:4);k++){const x=rnd(W)|0,y=1+rnd(14)|0;if(!f[y*W+x])f[y*W+x]=one(BULB)}fr.push({f,ms:i<16?160:400})}
   const fin=show1(win,XC.y);bulbs(fin,0);for(let i=0;i<4;i++)fr.push({f:fin,ms:3e5});
   const file=gif(quant(fr)),id=++HX.id;again=()=>sendGif(file,()=>{});await act('Losuję…',async()=>{if(!await sendGif(file,()=>{}))throw Error('noack')},'Losuję… patrz na panel');if(!live())return;const mine=()=>HX.id===id&&!HX.on;
-  HX.seg={frames:fr,at:sentAt+S.lat*1000};await sleep(S.lat*1000+lead+300);if(!mine())return;say('Wylosowano: '+win);if(was){await sleep(11000);if(mine()&&!busy&&!WX.on&&!NY.on&&!T.on&&!K.on)hxRun()}}
+  HX.seg={frames:fr,at:sentAt+S.lat*1000,sent:sentAt};await sleep(S.lat*1000+lead+300);if(!mine())return;say('Wylosowano: '+win);if(was){await sleep(11000);if(mine()&&!busy&&!WX.on&&!NY.on&&!T.on&&!K.on)hxRun()}}
 $('hset').innerHTML=[...Object.entries(SCENE).map(([k,v])=>[k,v[0]]),['sing','Śpiewamy!'],['play','Zabawy przy stole']].map(([k,n])=>`<button data-k="${k}">${n}</button>`).join('');
 if(S.hv<2)S.hx=[...new Set([...S.hx,'balls','train','cookie','candle','carp','bells','angel','kings','roof','cat','flake','soup'])];
 if(S.hv<3){S.hx=[...new Set([...S.hx,'dog','dogs'])]}
