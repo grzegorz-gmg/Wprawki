@@ -1061,9 +1061,9 @@ const STORY=[
  ()=>{const s=flakes(8);return reel(60,120,(f,i)=>{const go=Math.min(i,44)*2.4,stop=i>=44;
    for(const[x,k]of[[6,'f'],[30,'h'],[52,'f'],[62,'f'],[88,'h'],[112,'f'],[152,'H']]){const X=x-go+(k==='H'?0:0);if(X>-14&&X<W){if(k==='f')blit(f,XS.fir,X,6);else blit(f,XS.house,X,6,{1:XC.y,2:XC.y,3:XC.y,4:XC.y})}}
    s(f,i,15);for(let x=0;x<W;x++)f[15*W+x]=(x+Math.round(go))%6<3?XC.a:XC.w;const X=14,Y=6-(stop?0:i%5===0?1:0);lying(f,X+1,Y-3,19,2);
-   blit(f,'......rrrrrrrrrr........|.....riiiiriiiiir.......|....riiiiiriiiiiir......|...rriiiiiriiiiiirr.....|.rrrrrrrrrrrrrrrrrrrrrr.|rrrrrrrrrrrrrrrrrrrrrrry|RrrrrrrrrrrrrrrrrrrrrrrR|.RRRRRRRRRRRRRRRRRRRRRR.|........................',X,Y);
+   blit(f,'......wwwwwwwwww........|.....wiiiiwiiiiiw.......|....wiiiiiwiiiiiiw......|...wwiiiiiwiiiiiiww.....|.wwwwwwwwwwwwwwwwwwwwww.|rwwwwwwwwwwwwwwwwwwwwwwy|rwwwwwwwwwwwwwwwwwwwwwwa|.aaaaaaaaaaaaaaaaaaaaaa.|........................',X,Y);
    for(const[x,h,c]of[[6,'n','p'],[12,'n','b']]){for(let a=0;a<3;a++){xdot(f,X+x+a,Y+1,XC[h]);xdot(f,X+x+a,Y+2,XC.s);xdot(f,X+x+a,Y+3,XC[c])}xdot(f,X+x+2,Y+2,XC.k)}
-   for(const x of[4,17])for(let a=0;a<4;a++)for(let b=0;b<4;b++){if((a===0||a===3)&&(b===0||b===3))continue;xdot(f,X+x+a,11+b,(a===1||a===2)&&(b===1||b===2)?(!stop&&(i+a+b)%2?XC.a:XC.w):XC.a)}
+   for(const x of[4,17])for(let a=0;a<4;a++)for(let b=0;b<4;b++){if((a===0||a===3)&&(b===0||b===3))continue;xdot(f,X+x+a,11+b,(a===1||a===2)&&(b===1||b===2)?(!stop&&(i+a+b)%2?XC.a:XC.w):XC.b)}
    for(let k=0;k<6;k++)if(!stop||i%4<2)xdot(f,X+25+k,Y+5+(k>3&&k%2),XC.y);if(!stop&&i%3===0)xdot(f,X-2,12,XC.a);if(stop)blit(f,i>>1&1?XS.heart:XS.heart2,40,0)})},
  // 3. cztery osoby ubierają choinkę
  ()=>reel(72,140,(f,i)=>{for(let x=0;x<W;x++)f[15*W+x]=XC.n;const n=Math.min(BALL.length,Math.floor(i/44*BALL.length)),end=i>=46,fly=Math.min(1,Math.max(0,(i-52)/8)),done=i>=60;tree1(f,25,i,n,done,done);
@@ -1108,7 +1108,7 @@ async function hxSend(id,cap){return queue(async()=>{if(!HX.on||HX.id!==id)retur
   const from=Date.now();if(!await sendGif(g,p=>$('bar').style.width=Math.min(100,p*100)+'%',plan,g.length>40000))throw Error('noack');$('bar').style.width=0;
   if(HX.seg){const L=span(HX.seg.frames);HX.sw={a:(from-HX.seg.sent)/L,b:(sentAt-HX.seg.sent)/L,L};log(`Podmiana ${((L-(sentAt-HX.seg.sent)%L)/1000).toFixed(1)} s przed końcem pętli`)}
   HX.seg={frames:fr,at:sentAt+S.lat*1000,sent:sentAt};HX.next=sentAt+span(fr)-GAP-(room(fr,cap)/S.rate*1150+400)-300})}
-async function hxRun(){wxStop();nyStop();stopSong();hush();const id=++HX.id,solo=S.hm==='solo';Object.assign(HX,{on:true,seg:null,dirty:false});awake();foot();const mine=()=>HX.on&&HX.id===id;let fail=0,cap=solo?S.hcap:Math.max(12000,Math.min(30000,S.rate*14));
+async function hxRun(){wxStop();nyStop();stopSong();hush();const id=++HX.id,solo=S.hm==='solo';Object.assign(HX,{on:true,seg:null,dirty:false,hold:[],turn:0});awake();foot();const mine=()=>HX.on&&HX.id===id;let fail=0,cap=solo?S.hcap:Math.max(12000,Math.min(30000,S.rate*14));
   while(mine()){try{if(!HX.seg)say(solo?'Wysyłam całą pętlę, to potrwa do minuty…':'Wysyłam pierwsze sceny…');await hxSend(id,cap);fail=0;if(!mine())return;
       if(solo){const m=Math.max(1,Math.round(span(HX.seg.frames)/6e4));HX.on=false;lock?.release();foot();return say(`Pętla ok. ${m} min gra sama. Możesz zamknąć stronę.`)}say('Święta grają. Zostaw stronę otwartą, sceny będą się zmieniać.')}
     catch(e){log('Święta: '+(e.message||e));$('bar').style.width=0;if(!mine())return;if(e.message==='noack'){cap=Math.max(8000,cap/2);if(solo){S.hcap=cap;save()}}say('Panel nie odebrał scen, próbuję ponownie…');await sleep(Math.min(3e4,3000*++fail));continue}
