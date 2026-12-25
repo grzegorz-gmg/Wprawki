@@ -275,7 +275,7 @@ const FONT={"S":{"!":"5e","\"":"0e000e","#":"147f147f14","$":"042a7f2a10","%":"1
 const W=64,H=16,N=W*H,$=i=>document.getElementById(i),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* ---------- stan zapamiętany w telefonie ---------- */
-const S={tab:'text',txt:'Wesołych Świąt!',tcol:'rainbow',move:'scroll',size:'L',speed:6,tool:'pen',zoom:32,pan:0,dcol:'#ff2020',fit:'crop',pos:50,cont:110,dith:true,cstyle:6,h24:true,bri:60,flip:false,tsec:120,players:2,snd:true,auto:false,kcol:'#ffd400',kmode:'scroll',kauto:true,own:[],lang:'pl',audd:'',rate:2000,chunk:509,lat:1,guard:true,more:false,wish:'Szczęśliwego Nowego Roku!',wp:{n:'Warszawa',la:52.23,lo:21.01},wx:['date','feel','rain','air','tom'],wsec:5,wclk:true,wd:null,st:'chill',wdur:0,wtime:'15:00',art:null};
+const S={tab:'text',txt:'Wesołych Świąt!',tcol:'rainbow',move:'scroll',size:'L',speed:6,tool:'pen',zoom:32,pan:0,dcol:'#ff2020',fit:'crop',pos:50,cont:110,dith:true,cstyle:6,h24:true,bri:60,rot:null,tsec:120,players:2,snd:true,auto:false,kcol:'#ffd400',kmode:'scroll',kauto:true,own:[],lang:'pl',audd:'',rate:2000,chunk:509,lat:1,guard:true,more:false,wish:'Szczęśliwego Nowego Roku!',wp:{n:'Warszawa',la:52.23,lo:21.01},wx:['date','feel','rain','air','tom'],wsec:5,wclk:true,wd:null,st:'chill',wdur:0,wtime:'15:00',art:null};
 try{Object.assign(S,JSON.parse(localStorage.getItem('panel-led')||'{}'))}catch{}
 let saveT;const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('panel-led',JSON.stringify(S))}catch{}},300)};
 let art=Uint32Array.from({length:N},(_,i)=>S.art?.[i]|0);
@@ -371,6 +371,7 @@ async function write(b){
     catch(e){if(!live()||chunk<=20)throw e;chunk=chunk>244?244:chunk>182?182:20;S.chunk=chunk;save();log('Mniejsze porcje: '+chunk+' B')}}}
 async function cmd(b,ms=2000){log('→ '+hx(b));const r=reply(d=>d[2]===b[2]&&d[3]===b[3],ms);await write(Uint8Array.from(b));return r}
 const clockSync=()=>{const t=new Date();return cmd([8,0,1,0x80,t.getHours(),t.getMinutes(),t.getSeconds(),0],4000)};
+const turnCmd=()=>cmd([5,0,6,0x80,S.rot?2:0]); // 0 normalnie, 2 o 180 stopni; dotyczy wszystkiego, także zegara
 async function connect(){
   if(live())return;
   if(!navigator.bluetooth)throw Error('nobt');
@@ -385,7 +386,7 @@ async function connect(){
     rx.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value,d=new Uint8Array(v.buffer,v.byteOffset,v.byteLength);log('← '+hx(d));for(const w of[...waits])if(w.test(d))w.ok(d)});
     await rx.startNotifications();tx=out;
     if(!await clockSync())log('Panel nie odpowiedział na powitanie, próbuję dalej');
-    await sleep(150);await cmd([4,0,5,0x80],2000);await cmd([5,0,4,0x80,S.bri]);
+    await sleep(150);await cmd([4,0,5,0x80],2000);await cmd([5,0,4,0x80,S.bri]);if(S.rot!=null)await turnCmd();
     if(!live())throw Error('lost');log('Połączono');showCon();return
   }catch(e){log('Błąd: '+(e.message||e));tx=null;try{dev.gatt.disconnect()}catch{}showCon();if(tr>=2)throw e;await sleep(900)}}
 /* Dwa znane warianty ramek: 1) sprawdzony na ACT1033, zapis w pamięci nr 1; 2) sprawdzony na bliźniaczym ACT1025 */
@@ -463,7 +464,7 @@ async function beam(){
   const id=T.id,key=[id,T.paused,T.ending].join();if(key===lastKey)return;sending=true;
   try{await queue(async()=>{
     if(!T.on||T.id!==id)return;if(!live()){say('Łączę ponownie z panelem…');await connect()}
-    const ms=left(),fr=[],add=(f,ms)=>fr.push({f:S.flip?f.reverse():f,ms});
+    const ms=left(),fr=[],add=(f,ms)=>fr.push({f,ms});
     if(T.ending){add(timeFrame(0),500);add(timeFrame(0,true),500)}
     else if(T.paused)add(timeFrame(ms),1000);
     else{for(let k=Math.ceil(ms/1000);k>0;k--)add(timeFrame(k*1000),fr.length?1000:ms%1000||1000);for(let k=0;k<24;k++)add(timeFrame(0,k%2===1),500)}
@@ -748,10 +749,10 @@ function nySegment(start,len,show){const fr=[];let rem=start;const stop=Math.max
 async function nySend(kind,id){ // wysyła odcinek tak, by na panelu ruszył zgodnie z zegarem telefonu
   return queue(async()=>{
     if(!NY.on||NY.id!==id)return false;if(!live())await connect();
-    const flip=fr=>S.flip?fr.map(({f,ms})=>({f:f.slice().reverse(),ms})):fr;let frames,plan;
+    let frames,plan;
     if(kind==='loop'){frames=NY.loop||=nyLoop();plan=NY.T+SHOW-S.lat*1000}
-    else{const show=NY.show||=fireworks(SHOW,wishes().at),len=kind==='final'?1e9:420000,t0=Date.now(),size=gif(quant(flip(nySegment(NY.T-t0,len,show)))).length,build=(Date.now()-t0)*1.4;plan=Date.now()+build+size/S.rate*1150+300;frames=nySegment(NY.T-plan-S.lat*1000,len,show);if(frames.length<2)return false}
-    const g=gif(quant(flip(frames))),spare=plan-Date.now()-g.length/S.rate*1150-300;if(kind==='loop'&&spare>0)await sleep(Math.min(spare,SHOW));if(!NY.on||NY.id!==id)return false;if(!await sendGif(g,p=>$('bar').style.width=Math.min(100,p*100)+'%',plan))throw Error('noack');
+    else{const show=NY.show||=fireworks(SHOW,wishes().at),len=kind==='final'?1e9:420000,t0=Date.now(),size=gif(quant(nySegment(NY.T-t0,len,show))).length,build=(Date.now()-t0)*1.4;plan=Date.now()+build+size/S.rate*1150+300;frames=nySegment(NY.T-plan-S.lat*1000,len,show);if(frames.length<2)return false}
+    const g=gif(quant(frames)),spare=plan-Date.now()-g.length/S.rate*1150-300;if(kind==='loop'&&spare>0)await sleep(Math.min(spare,SHOW));if(!NY.on||NY.id!==id)return false;if(!await sendGif(g,p=>$('bar').style.width=Math.min(100,p*100)+'%',plan))throw Error('noack');
     $('bar').style.width=0;NY.seg={frames,at:sentAt+S.lat*1000,loop:kind==='loop'};NY.late=(sentAt-plan)/1000;NY.need=g.length/S.rate*1.15+2;return true})}
 async function nyRun(T,test){
   wxStop();stopSong();hush();const id=++NY.id;Object.assign(NY,{on:true,T,test,seg:null,show:null,loop:null,tick:0});awake();foot();build();
@@ -775,7 +776,7 @@ const nyAudio=()=>{try{audio||=new AudioContext();audio.resume()}catch{}};
 function nyButton(test){nyAudio();if(NY.on&&!test){nyStop();return act('Kończę odliczanie…',again||(()=>sendGif(gif(quant(textFrames())),()=>{})),'Zatrzymano odliczanie.')}
   if(T.on)halt();act('Łączę z panelem…',async()=>{},'Wysyłam odliczanie…').then(()=>{if(live())nyRun(test?Date.now()+75000:nyMid(),!!test)})}
 $('nytest').onclick=()=>{nyStop();nyButton(true)};
-$('nyfire').onclick=()=>{nyStop();wxStop();stopSong();if(T.on)halt();const fr=nyLoop(),src=S.flip?fr.map(({f,ms})=>({f:f.slice().reverse(),ms})):fr,g=gif(quant(src));again=()=>sendGif(g,()=>{});if(S.tab==='ny'){show={frames:fr,pal:[0]};fi=0;due=0}act('Wysyłam fajerwerki…',async()=>{if(!await sendGif(g,p=>$('bar').style.width=Math.min(100,p*100)+'%'))throw Error('noack')},'Fajerwerki lecą na panelu')};
+$('nyfire').onclick=()=>{nyStop();wxStop();stopSong();if(T.on)halt();const fr=nyLoop(),g=gif(quant(fr));again=()=>sendGif(g,()=>{});if(S.tab==='ny'){show={frames:fr,pal:[0]};fi=0;due=0}act('Wysyłam fajerwerki…',async()=>{if(!await sendGif(g,p=>$('bar').style.width=Math.min(100,p*100)+'%'))throw Error('noack')},'Fajerwerki lecą na panelu')};
 $('wish').value=S.wish;let wt;$('wish').oninput=()=>{S.wish=$('wish').value;save();clearTimeout(wt);wt=setTimeout(()=>{if(!NY.on)build()},500)};
 
 /* ---------- pogoda na zmianę z zegarem ---------- */
@@ -844,12 +845,12 @@ function wxFrames(t0,len){const fr=[],step=S.wsec*1000,keys=['now',...INFO.map(x
 const wxTail=t=>Array.from({length:24},()=>({f:wxPages.now(t,true),ms:3e5})); // gdy telefon zniknie: pogoda z godziną zamiast błędnego zegara
 async function wxSend(id){return queue(async()=>{
   if(!WX.on||WX.id!==id)return;if(!live()){say('Łączę z panelem…');await connect()}
-  const flip=fr=>S.flip?fr.map(({f,ms})=>({f:f.slice().reverse(),ms})):fr,cap=Math.min(24000,S.rate*12),b0=Date.now();let mins=30,g,frames,plan=0;WX.dirty=false;
+  const cap=Math.min(24000,S.rate*12),b0=Date.now();let mins=30,g,frames,plan=0;WX.dirty=false;
   if(S.wclk){const mk=t=>{const a=wxFrames(t,mins*6e4);return[...a,...wxTail(t)]};
-    let size=gif(quant(flip(mk(Date.now())))).length;if(size>cap){mins=Math.max(4,Math.floor(mins*cap/size));size=gif(quant(flip(mk(Date.now())))).length}
+    let size=gif(quant(mk(Date.now()))).length;if(size>cap){mins=Math.max(4,Math.floor(mins*cap/size));size=gif(quant(mk(Date.now()))).length}
     plan=Date.now()+(Date.now()-b0)*1.2+size/S.rate*1150+300;frames=mk(plan+S.lat*1000)}
   else frames=wxFrames(Date.now());
-  g=gif(quant(flip(frames)));if(!await sendGif(g,p=>$('bar').style.width=Math.min(100,p*100)+'%',plan||undefined))throw Error('noack');
+  g=gif(quant(frames));if(!await sendGif(g,p=>$('bar').style.width=Math.min(100,p*100)+'%',plan||undefined))throw Error('noack');
   $('bar').style.width=0;WX.seg={frames,at:sentAt+S.lat*1000};WX.next=S.wclk?sentAt+mins*6e4*.65:Infinity;WX.sent=S.wd.at})}
 async function wxRun(){
   stopSong();hush();const id=++WX.id;Object.assign(WX,{on:true,seg:null,dirty:false});awake();foot();const mine=()=>WX.on&&WX.id===id;let fail=0;
@@ -901,7 +902,7 @@ const wkUntil=()=>S.st==='chill'?0:WK.until>Date.now()?WK.until:wkTime(Date.now(
 function wkUI(){document.querySelectorAll('#wkset [data-k]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===S.st));$('wtimef').hidden=S.wdur!==-1;$('wdurf').hidden=S.st==='chill'}
 async function wkSend(){ // ostatnie dotknięcie wygrywa, także gdy poprzednie jeszcze się wysyła
   if(busy){WK.busy=S.st;return}
-  nyStop();wxStop();if(T.on)halt();hush();stopSong();WK.until=S.st==='chill'?0:wkTime(Date.now());WK.told=0;const k=S.st,fr=wkFrames(k,WK.until),src=S.flip?fr.map(({f,ms})=>({f:f.slice().reverse(),ms})):fr,g=gif(quant(src));
+  nyStop();wxStop();if(T.on)halt();hush();stopSong();WK.until=S.st==='chill'?0:wkTime(Date.now());WK.told=0;const k=S.st,g=gif(quant(wkFrames(k,WK.until)));
   build();const mine=again=()=>sendGif(g,()=>{});WK.live=mine;
   await act(`Ustawiam: ${WORK[k].n.toLowerCase()}…`,async()=>{if(!await sendGif(g,p=>$('bar').style.width=Math.min(100,p*100)+'%'))throw Error('noack')},`Panel pokazuje: ${WORK[k].n.toLowerCase()}${WK.until?' do '+hm(WK.until):''}`);
   if(WK.busy&&S.tab==='work'){WK.busy=null;return wkSend()}WK.busy=null}
@@ -921,7 +922,7 @@ for(const k in ICON)$('t-'+k).insertAdjacentHTML('afterbegin',`<svg viewBox="0 0
   $('roofs').innerHTML=s}
 const gl=$('glow').getContext('2d'),glowPx=gl.createImageData(16,6);
 function glow(f){ // średni kolor kawałków obrazu, rozmyty za panelem
-  const d=glowPx.data;d.fill(0);for(let y=0;y<4;y++)for(let x=0;x<14;x++){let R0=0,G0=0,B0=0,n=0;for(let j=y*4;j<y*4+4;j++)for(let i=x*64/14|0;i<((x+1)*64/14|0);i++){const v=f[S.flip?N-1-j*W-i:j*W+i];R0+=v>>16&255;G0+=v>>8&255;B0+=v&255;n++}
+  const d=glowPx.data;d.fill(0);for(let y=0;y<4;y++)for(let x=0;x<14;x++){let R0=0,G0=0,B0=0,n=0;for(let j=y*4;j<y*4+4;j++)for(let i=x*64/14|0;i<((x+1)*64/14|0);i++){const v=f[j*W+i];R0+=v>>16&255;G0+=v>>8&255;B0+=v&255;n++}
     const m=Math.max(R0,G0,B0);if(!m)continue;const a=Math.min(255,m/n*6);for(const q of y===0?[0,1]:y===3?[4,5]:[y+1]){const k=(q*16+x+1)*4;d[k]=R0/m*255;d[k+1]=G0/m*255;d[k+2]=B0/m*255;d[k+3]=q%5?a:a*.8}}
   gl.putImageData(glowPx,0,0)}
 function dots(id,f,w){const c=$(id).getContext('2d'),k=$(id).width/(w+2);c.clearRect(0,0,$(id).width,$(id).height);for(let i=0;i<w*16;i++){const v=f[(i/w|0)*W+i%w];if(v){c.fillStyle='#'+v.toString(16).padStart(6,'0');c.beginPath();c.arc((i%w+1.5)*k,((i/w|0)+1.5)*k,k*.44,0,7);c.fill()}}}
@@ -930,7 +931,7 @@ const cv=$('view'),cx=cv.getContext('2d');
 function paint(){
   const w=Math.round(cv.clientWidth*devicePixelRatio);if(!w)return;const c=w/W;if(cv.width!==w){cv.width=w;cv.height=Math.round(c*H)}
   cx.fillStyle='#0a0e13';cx.fillRect(0,0,cv.width,cv.height);const f=show.frames[fi%show.frames.length].f;glow(f);
-  const by=new Map();for(let i=0;i<N;i++){const v=f[S.flip?N-1-i:i];(by.get(v)||by.set(v,[]).get(v)).push(i)}
+  const by=new Map();for(let i=0;i<N;i++){const v=f[i];(by.get(v)||by.set(v,[]).get(v)).push(i)}
   for(const[v,l]of by){cx.fillStyle=v?'#'+v.toString(16).padStart(6,'0'):'#1c242d';cx.beginPath();for(const i of l){const x=(i%W+.5)*c,y=((i/W|0)+.5)*c;cx.moveTo(x+c*.42,y);cx.arc(x,y,c*(v?.42:.3),0,7)}cx.fill()}}
 const still=matchMedia('(prefers-reduced-motion:reduce)');
 function tick(t){if(t>=due){if(due&&!still.matches)fi=(fi+1)%show.frames.length;if(still.matches)fi=show.frames.length>2?Math.min(60,show.frames.length-1):0;due=t+show.frames[fi].ms;paint()}requestAnimationFrame(tick)}
@@ -985,7 +986,7 @@ pick('tool','tool');const zoom=()=>{$('pan').max=W-S.zoom;S.pan=Math.min(S.pan,W
 $('pic').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await loadPic(f);build()}catch(x){log('Obraz: '+x.message);say('Nie umiem otworzyć tego pliku. Spróbuj JPG, PNG lub GIF.')}};
 const fit=()=>{$('posf').hidden=S.fit!=='crop';build()};pick('fit','fit',fit);slide('pos','pos',build);slide('cont','cont',build);flag('dith','dith');
 $('todraw').onclick=()=>{mark();art=show.frames[0].f.slice();S.art=[...art];tab('draw')};
-$('cstyle').innerHTML=['Postać','Klepsydra','Żaba','Dzwonek','Dinozaur','Klocki','Tęcza','Tarcza'].map((n,i)=>`<button data-v="${i+1}">${n}</button>`).join('');pick('cstyle','cstyle');flag('h24','h24');pick('tsec','tsec',build);pick('players','players',()=>{T.p%=S.players;build()});flag('snd','snd');$('nysnd').onclick=()=>{$('snd').click();nysnd()};const nysnd=()=>$('nysnd').setAttribute('aria-pressed',S.snd);nysnd();$('snd').addEventListener('click',nysnd);flag('auto','auto');flag('flip','flip');$('flip').addEventListener('click',()=>WX.dirty=true);$('h24').addEventListener('click',()=>WX.dirty=true);flag('wclk','wclk');$('wclk').addEventListener('click',wxTouch);pick('wsec','wsec',wxTouch);pick('wdur','wdur',wkRe);
+$('cstyle').innerHTML=['Postać','Klepsydra','Żaba','Dzwonek','Dinozaur','Klocki','Tęcza','Tarcza'].map((n,i)=>`<button data-v="${i+1}">${n}</button>`).join('');pick('cstyle','cstyle');flag('h24','h24');pick('tsec','tsec',build);pick('players','players',()=>{T.p%=S.players;build()});flag('snd','snd');$('nysnd').onclick=()=>{$('snd').click();nysnd()};const nysnd=()=>$('nysnd').setAttribute('aria-pressed',S.snd);nysnd();$('snd').addEventListener('click',nysnd);flag('auto','auto');$('h24').addEventListener('click',()=>WX.dirty=true);flag('wclk','wclk');$('wclk').addEventListener('click',wxTouch);pick('wsec','wsec',wxTouch);pick('wdur','wdur',wkRe);
 
 swatches('kcol','kcol','<button role="radio" data-c="rainbow" aria-label="tęcza" style="background:linear-gradient(90deg,#f22,#fd0,#1c4,#0df,#25f,#f3b)"></button>',()=>{K.frames=null;build()});pick('kmode','kmode',resing);pick('klang','lang',listUI);flag('kauto','kauto');flag('guard','guard');flag('more','more');listUI();
 const say=t=>$('msg').textContent=t;
@@ -1004,9 +1005,13 @@ $('send').onclick=()=>{
   if(S.tab==='time')return timeButton();if(S.tab==='wx')return wxButton();if(S.tab==='work')return wkSend();if(S.tab==='ny')return nyButton();nyStop();wxStop();
   if(T.on)halt();if(S.tab==='song')return sing(0,0,!!K.c.timed);stopSong();
   if(S.tab==='clock'){const style=S.cstyle,h24=S.h24?1:0;return act('Ustawiam zegar…',again=async()=>{const t=new Date();await clockSync();const r=await cmd([11,0,6,1,style,h24,0,t.getFullYear()%100,t.getMonth()+1,t.getDate(),t.getDay()||7]);if(!r||r[4]!==1)throw Error('noack')},'Zegar działa na panelu')}
-  const src=S.flip?{pal:show.pal,frames:show.frames.map(({f,ms})=>({f:f.slice().reverse(),ms}))}:show,g=gif(src);
+  const g=gif(show);
   again=()=>sendGif(g,()=>{});
   act('Wysyłam…',async()=>{say(`Wysyłam ${Math.max(1,Math.round(g.length/1024))} KB…`);if(!await sendGif(g,p=>$('bar').style.width=Math.min(100,p*100)+'%'))throw Error('noack')},'Wysłane. Panel zmieni obraz za chwilę.')};
+const rotUI=()=>$('flip').setAttribute('aria-pressed',!!S.rot);rotUI();
+$('flip').onclick=async()=>{if(busy)return;const old=S.rot;let r=null,sent=false;S.rot=!S.rot;rotUI();
+  await act('Obracam obraz…',async()=>{r=await turnCmd();sent=true},S.rot?'Obraz jest odwrócony':'Obraz jest ustawiony normalnie');
+  if(!sent||r&&r[4]!==1){S.rot=old;rotUI();if(sent)say('Panel odrzucił obrót. Skopiuj dziennik.')}else if(!r)say('Wysłano obrót, ale panel go nie potwierdził.');save()};
 $('on').onclick=()=>act('Włączam…',()=>cmd([5,0,7,1,1],1500),'Panel włączony');
 $('off').onclick=()=>act('Wyłączam…',()=>cmd([5,0,7,1,0],1500),'Panel wyłączony');
 const bv=()=>$('briv').textContent=S.bri+'%';let bt;bv();slide('bri','bri',()=>{bv();clearTimeout(bt);bt=setTimeout(()=>{if(live())queue(()=>cmd([5,0,4,0x80,S.bri],1000)).catch(()=>{})},150)});
