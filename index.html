@@ -32,14 +32,14 @@ button:disabled{opacity:.45;cursor:default}
 .f{margin-top:22px}.f>label,.f>span{display:block;margin-bottom:8px;font-weight:700}
 h2{font-size:28px;line-height:1.1;margin:0;text-wrap:balance}h3{font-size:18px;margin:20px 0 8px}
 small{display:block;font-size:16px;line-height:1.4;color:var(--soft);max-width:60ch}.f>small{margin-top:8px}a{color:inherit}
-input:not([type]),input[type=search],textarea{display:block;width:100%;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 14px;min-height:48px;font-size:19px}
+input:not([type]),input[type=search],input[type=time],textarea{display:block;width:100%;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 14px;min-height:48px;font-size:19px}
 textarea{resize:vertical}::placeholder{color:var(--soft);opacity:1}
 
 /* wybór jednej z kilku możliwości */
 .seg{display:flex;gap:3px;padding:3px;border-radius:12px;background:var(--track)}
 .seg button{flex:1 1 auto;padding:6px 8px;border:0;border-radius:9px;background:none;min-height:44px}
 .seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.seg.four{display:grid;grid-template-columns:repeat(4,1fr)}
+.seg.four{display:grid;grid-template-columns:repeat(4,auto)}.seg.four button{padding:6px 2px}
 
 /* włączniki */
 .togs{border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:clip}
@@ -93,8 +93,8 @@ h1{font-size:24px;line-height:1;margin:0;font-weight:700}
 <svg id="roofs" aria-hidden="true" focusable="false"></svg>
 
 <style>
-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:14px -6px 0}
-nav button{display:grid;justify-items:center;align-content:center;gap:7px;min-height:72px;padding:8px 0;border:0;border-radius:12px;background:none;font-size:16px}
+nav{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin:14px -8px 0}
+nav button{display:grid;justify-items:center;align-content:center;gap:7px;min-height:72px;padding:8px 0;border:0;border-radius:12px;background:none;font-size:15px}
 nav svg{width:27px;height:27px;fill:currentColor}
 nav [aria-selected=true]{background:var(--night);color:var(--pale)}nav [aria-selected=true] svg{fill:var(--lamp)}
 .sw{display:grid;grid-template-columns:repeat(6,1fr);gap:10px 6px;justify-items:center}
@@ -105,7 +105,7 @@ nav [aria-selected=true]{background:var(--night);color:var(--pale)}nav [aria-sel
 </style>
 <main class="w">
 <nav role="tablist" aria-label="Co wyświetlić">
-<button role="tab" id="t-text" aria-controls="p-text">Tekst</button><button role="tab" id="t-draw" aria-controls="p-draw">Rysunek</button><button role="tab" id="t-pic" aria-controls="p-pic">Zdjęcie</button><button role="tab" id="t-clock" aria-controls="p-clock">Zegar</button><button role="tab" id="t-wx" aria-controls="p-wx">Pogoda</button><button role="tab" id="t-time" aria-controls="p-time">Minutnik</button><button role="tab" id="t-song" aria-controls="p-song">Muzyka</button><button role="tab" id="t-ny" aria-controls="p-ny">Sylwester</button>
+<button role="tab" id="t-text" aria-controls="p-text">Tekst</button><button role="tab" id="t-draw" aria-controls="p-draw">Rysunek</button><button role="tab" id="t-pic" aria-controls="p-pic">Zdjęcie</button><button role="tab" id="t-clock" aria-controls="p-clock">Zegar</button><button role="tab" id="t-wx" aria-controls="p-wx">Pogoda</button><button role="tab" id="t-work" aria-controls="p-work">Praca</button><button role="tab" id="t-time" aria-controls="p-time">Minutnik</button><button role="tab" id="t-song" aria-controls="p-song">Muzyka</button><button role="tab" id="t-ny" aria-controls="p-ny">Sylwester</button>
 </nav>
 
 <section id="p-text" role="tabpanel" aria-labelledby="t-text">
@@ -170,6 +170,20 @@ nav [aria-selected=true]{background:var(--night);color:var(--pale)}nav [aria-sel
  <div class="f"><span>Zmiana planszy co</span><div class="seg" id="wsec"><button data-v="3">3 s</button><button data-v="5">5 s</button><button data-v="10">10 s</button></div></div>
  <div class="f"><small>Zostaw tę stronę otwartą, z telefonem przy ładowarce. Telefon sam odświeża pogodę i godzinę na panelu. <span id="wsrc"></span></small>
  <small>Źródła: <a href="https://open-meteo.com/">Open-Meteo</a> (powietrze: CAMS), zapasowo <a href="https://api.met.no/">MET Norway</a>, licencja CC BY 4.0.</small></div>
+</section>
+
+<style>
+#wkset{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#wkset button{display:grid;gap:10px;padding:8px 8px 14px;border:0;background:var(--night);color:var(--pale);font-size:20px}
+#wkset canvas{display:block;width:100%;background:#0a0e13;border-radius:4px}
+#wkset [aria-pressed=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--ink)}
+#wtime{width:auto;min-width:140px}
+</style>
+<section id="p-work" role="tabpanel" aria-labelledby="t-work">
+ <div class="f"><span>Dotknij, żeby od razu pokazać na panelu</span><div id="wkset"></div></div>
+ <div class="f" id="wdurf"><span>Do kiedy</span><div class="seg" id="wdur"><button data-v="0">Bez godziny</button><button data-v="15">15 min</button><button data-v="30">30 min</button><button data-v="60">1 h</button><button data-v="-1">Inna</button></div>
+  <div id="wtimef" style="margin-top:10px" hidden><input type="time" id="wtime" aria-label="Godzina końca"></div><small>O tej godzinie status sam się nie zmieni, żeby nikt nie wszedł, gdy spotkanie się przedłuży.</small></div>
+ <div class="f"><small>Panel sam trzyma status, więc po wysłaniu możesz zamknąć stronę.</small></div>
 </section>
 
 <style>
@@ -261,7 +275,7 @@ const FONT={"S":{"!":"5e","\"":"0e000e","#":"147f147f14","$":"042a7f2a10","%":"1
 const W=64,H=16,N=W*H,$=i=>document.getElementById(i),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* ---------- stan zapamiętany w telefonie ---------- */
-const S={tab:'text',txt:'Wesołych Świąt!',tcol:'rainbow',move:'scroll',size:'L',speed:6,tool:'pen',zoom:32,pan:0,dcol:'#ff2020',fit:'crop',pos:50,cont:110,dith:true,cstyle:6,h24:true,bri:60,flip:false,tsec:120,players:2,snd:true,auto:false,kcol:'#ffd400',kmode:'scroll',kauto:true,own:[],lang:'pl',audd:'',rate:2000,chunk:509,lat:1,guard:true,more:false,wish:'Szczęśliwego Nowego Roku!',wp:{n:'Warszawa',la:52.23,lo:21.01},wx:['date','feel','rain','air','tom'],wsec:5,wclk:true,wd:null,art:null};
+const S={tab:'text',txt:'Wesołych Świąt!',tcol:'rainbow',move:'scroll',size:'L',speed:6,tool:'pen',zoom:32,pan:0,dcol:'#ff2020',fit:'crop',pos:50,cont:110,dith:true,cstyle:6,h24:true,bri:60,flip:false,tsec:120,players:2,snd:true,auto:false,kcol:'#ffd400',kmode:'scroll',kauto:true,own:[],lang:'pl',audd:'',rate:2000,chunk:509,lat:1,guard:true,more:false,wish:'Szczęśliwego Nowego Roku!',wp:{n:'Warszawa',la:52.23,lo:21.01},wx:['date','feel','rain','air','tom'],wsec:5,wclk:true,wd:null,st:'chill',wdur:0,wtime:'15:00',art:null};
 try{Object.assign(S,JSON.parse(localStorage.getItem('panel-led')||'{}'))}catch{}
 let saveT;const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('panel-led',JSON.stringify(S))}catch{}},300)};
 let art=Uint32Array.from({length:N},(_,i)=>S.art?.[i]|0);
@@ -406,11 +420,12 @@ function build(){
   else if(S.tab==='song'&&K.c?.v.length)fr=K.frames||songFrames(K.c,0,0);
   else if(S.tab==='song'){const l=line('Muzyka','M'),f=new Uint32Array(N);l.forEach((c,i)=>{for(let y=0;y<15;y++)if(c[y])f[(y+1)*W+i+(W-l.length>>1)]=S.kcol==='rainbow'?HUES[(i/5|0)%12]:hex(S.kcol)});fr=[{f,ms:1000}]}
   else if(S.tab==='wx')fr=[{f:wxView(),ms:1000}];
+  else if(S.tab==='work')fr=wkFrames(S.st,wkUntil());
   else if(S.tab==='ny')fr=NY.on?[{f:nyClock(Math.max(1000,NY.T-Date.now())),ms:1000}]:nyLoop();
   else if(S.tab==='time')fr=[{f:timeFrame(T.on?left():S.tsec*1000),ms:1000}];
   else{const f=new Uint32Array(N);if(S.tab==='clock'){const l=digits();put(f,l,(W-l.length)>>1,0xffffff)}fr=[{f,ms:1000}]}
   show=quant(fr,S.tab==='pic'&&S.dith);fi=0;due=0;foot()}
-function foot(){$('send').disabled=busy||S.tab==='pic'&&!pic||S.tab==='song'&&!K.c?.v.length;$('send').textContent=S.tab==='wx'?WX.on?'Zatrzymaj':'Wyślij':S.tab==='ny'?NY.on?'Zatrzymaj':'Start odliczania':S.tab==='song'?'Od początku':S.tab!=='time'?'Wyślij':!T.on?'Start':T.paused?'Wznów':S.players>1?'Następny gracz':'Od nowa';
+function foot(){$('send').disabled=busy||S.tab==='pic'&&!pic||S.tab==='song'&&!K.c?.v.length;$('send').textContent=S.tab==='work'?'Wyślij':S.tab==='wx'?WX.on?'Zatrzymaj':'Wyślij':S.tab==='ny'?NY.on?'Zatrzymaj':'Start odliczania':S.tab==='song'?'Od początku':S.tab!=='time'?'Wyślij':!T.on?'Start':T.paused?'Wznów':S.players>1?'Następny gracz':'Od nowa';
   $('send').classList.toggle('big',S.tab==='time');$('tctl').hidden=!T.on;$('tpause').disabled=T.paused||T.over;$('tval').textContent=mmss(S.tsec)}
 
 /* ---------- minutnik do gier ---------- */
@@ -866,8 +881,39 @@ function wxView(){const t=Date.now();if(!wxHas()){const f=new Uint32Array(N);mid
 setInterval(()=>{if(S.tab!=='wx')return;const f=wxView();if(f!==show.frames[0].f){show={frames:[{f,ms:1000}],pal:[0]};fi=0;paint()}},200);
 setInterval(()=>{if(S.tab==='wx'&&document.visibilityState==='visible')wxLoad()},6e4);
 
+/* ---------- praca zdalna: status dla domowników ---------- */
+const WK={busy:null,until:0,told:0};
+const WICO={ // 16 × 16, druga klatka porusza parą, kursorem i dźwiękiem
+ mug:['................|....w...w.......|...w...w........|....w...w.......|...w...w........|................|.gggggggggg.....|.gggggggggggg...|.gggggggggg..g..|.gggggggggg..g..|.gggggggggg..g..|.gggggggggggg...|.gggggggggg.....|..gggggggg......|................|................','................|...w...w........|....w...w.......|...w...w........|....w...w.......|................|.gggggggggg.....|.gggggggggggg...|.gggggggggg..g..|.gggggggggg..g..|.gggggggggg..g..|.gggggggggggg...|.gggggggggg.....|..gggggggg......|................|................'],
+ lap:['................|................|..yyyyyyyyyyy...|..y.........y...|..y.w.ww....y...|..y.........y...|..y.ww.w....y...|..y.........y...|..y.w..w....y...|..y.........y...|..yyyyyyyyyyy...|................|yyyyyyyyyyyyyyy.|yyyyyyyyyyyyyyy.|................|................','................|................|..yyyyyyyyyyy...|..y.........y...|..y.w.ww....y...|..y.........y...|..y.ww.w....y...|..y.........y...|..y.w.......y...|..y.........y...|..yyyyyyyyyyy...|................|yyyyyyyyyyyyyyy.|yyyyyyyyyyyyyyy.|................|................'],
+ ear:['................|....ooooooo.....|...o.......o....|..o.........o...|..o.........o...|..o.........o...|.ooo.......ooo..|.ooo.......ooo..|.ooo.......ooo..|.ooo.......ooo..|..o.........o...|............o...|...........o....|......wwwoo.....|......www.......|................','................|....ooooooo.....|...o.......o....|..o.........o...|..o...w.w...o...|..o..w...w..o...|.ooo.w...w.ooo..|.ooo.w...w.ooo..|.ooo.w...w.ooo..|.ooo.w...w.ooo..|..o...w.w...o...|............o...|...........o....|......wwwoo.....|......www.......|................']};
+const WINK={w:0xffffff,g:0x18c040,y:0xffd400,o:0xff7a00};
+const WORK={chill:{n:'Luzik',t:'luzik',i:'mug',c:0x18c040},work:{n:'Pracuję',t:'praca',i:'lap',c:0xffd400},call:{n:'Na telko',t:'telko',i:'ear',c:0xff7a00},air:{n:'Na kamerze',t:'ON AIR',c:0xffffff,bg:0xe00000}};
+const fat=(t,size)=>{const o=[];for(const ch of t){const g=glyph(ch,size);if(o.length)o.push(new Uint32Array(16));if(ch===' '){o.push(...g);continue}for(let i=0;i<=g.length;i++){const c=new Uint32Array(16);for(let y=0;y<16;y++)c[y]=g[i]?.[y]||g[i-1]?.[y]||0;o.push(c)}}return o}; // pogrubione, żeby było widać z daleka
+const wkTime=t=>{const e=S.wdur===0?0:S.wdur>0?Math.ceil((t+S.wdur*6e4)/3e5)*3e5:(()=>{const[h,m]=(S.wtime||'').split(':').map(Number);if(!Number.isFinite(m))return 0;const d=new Date(t);d.setHours(h,m,0,0);return d.getTime()<=t?d.setDate(d.getDate()+1):d.getTime()})();return e};
+function wkFrames(k,until){const w=WORK[k],fr=[],base=()=>{const f=new Uint32Array(N);if(w.bg)f.fill(w.bg);return f},ink=(f,l,x0,y0=0)=>l.forEach((c,i)=>{const x=x0+i;if(x>=0&&x<W)for(let y=0;y<H;y++)if(c[y]&&y+y0>=0&&y+y0<H)f[(y+y0)*W+x]=c[y]===3?w.bg?0x500000:SEP:w.c});
+  const face=q=>{const f=base();if(w.i){WICO[w.i][q].split('|').forEach((r,y)=>[...r].forEach((c,x)=>{if(WINK[c])f[y*W+x]=WINK[c]}));let l=fat(w.t,'L');if(l.length>46)l=fat(w.t,'M');if(l.length>47)l=line(w.t,'M');ink(f,l,17+((47-l.length)>>1))}
+    else{const l=fat(w.t,'M');l.dy=(()=>{let a=16,b=0;for(const c of l)for(let y=0;y<16;y++)if(c[y]){a=Math.min(a,y);b=Math.max(b,y)}return Math.round((15-a-b)/2)})();const x=(W-l.length-12)>>1;if(!q)for(let y=0;y<H;y++)for(let i=0;i<8;i++)if((i-3.5)**2+(y-7.5)**2<=14)f[y*W+x+i]=0xffffff;ink(f,l,x+12,l.dy)}return f};
+  for(let i=0;i<(until?6:2);i++)fr.push({f:face(i%2),ms:700});
+  if(until&&k!=='chill'){const f=base();let l=timeCols('do '+hm(until),'L');if(l.length>W)l=timeCols('do '+hm(until),'M');ink(f,l,(W-l.length)>>1);fr.push({f,ms:3000})}
+  return fr}
+const wkUntil=()=>S.st==='chill'?0:WK.until>Date.now()?WK.until:wkTime(Date.now());
+function wkUI(){document.querySelectorAll('#wkset [data-k]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===S.st));$('wtimef').hidden=S.wdur!==-1;$('wdurf').hidden=S.st==='chill'}
+async function wkSend(){ // ostatnie dotknięcie wygrywa, także gdy poprzednie jeszcze się wysyła
+  if(busy){WK.busy=S.st;return}
+  nyStop();wxStop();if(T.on)halt();hush();stopSong();WK.until=S.st==='chill'?0:wkTime(Date.now());WK.told=0;const k=S.st,fr=wkFrames(k,WK.until),src=S.flip?fr.map(({f,ms})=>({f:f.slice().reverse(),ms})):fr,g=gif(quant(src));
+  build();const mine=again=()=>sendGif(g,()=>{});WK.live=mine;
+  await act(`Ustawiam: ${WORK[k].n.toLowerCase()}…`,async()=>{if(!await sendGif(g,p=>$('bar').style.width=Math.min(100,p*100)+'%'))throw Error('noack')},`Panel pokazuje: ${WORK[k].n.toLowerCase()}${WK.until?' do '+hm(WK.until):''}`);
+  if(WK.busy&&S.tab==='work'){WK.busy=null;return wkSend()}WK.busy=null}
+const wkLive=()=>WK.live&&again===WK.live&&!T.on&&!NY.on&&!WX.on&&!K.on;
+const wkRe=()=>{WK.until=0;wkUI();build();if(S.st!=='chill'&&live()&&wkLive())wkSend()};
+$('wkset').innerHTML=Object.entries(WORK).map(([k,w])=>`<button data-k="${k}"><canvas id="wk-${k}" width="528" height="144" aria-hidden="true"></canvas>${w.n}</button>`).join('');
+$('wkset').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(!k)return;S.st=k;WK.until=0;save();wkUI();build();wkSend()};
+$('wtime').value=S.wtime;$('wtime').onchange=()=>{S.wtime=$('wtime').value;save();wkRe()};
+setInterval(()=>{if(WK.until&&WK.until!==WK.told&&Date.now()>=WK.until&&wkLive()){WK.told=WK.until;navigator.vibrate?.([200,100,200]);say(`Minęła ${hm(WK.until)}, a na panelu dalej: ${WORK[S.st].n.toLowerCase()}. Zmień status.`)}},5000);
+
 /* ---------- wygląd strony ---------- */
-const ICON={text:'.........|....#....|...#.#...|...#.#...|..#...#..|..#####..|.#.....#.|.#.....#.|.........',draw:'......##.|.....#..#|....#.#.#|...#...#.|..#...#..|.#...#...|.#..#....|.###.....|.........',pic:'#########|#.......#|#.##....#|#.##..#.#|#....####|#.#.#####|#########|#########|.........',clock:'..#####..|.#.....#.|#...#...#|#...#...#|#...###.#|#.......#|#.......#|.#.....#.|..#####..',wx:'....###..|...#...#.|.###....#|#.......#|#.......#|.#######.|.........|..#.#.#..|.#.#.#...',time:'#########|.#.....#.|.#######.|..#####..|...###...|...#.#...|..#.#.#..|.#.###.#.|#########',song:'...######|...######|...#....#|...#....#|...#....#|.###..###|####.####|####.####|.##...##.',ny:'....#....|.#..#..#.|..#...#..|.........|###...###|.........|..#...#..|.#..#..#.|....#....'};
+const ICON={text:'.........|....#....|...#.#...|...#.#...|..#...#..|..#####..|.#.....#.|.#.....#.|.........',draw:'......##.|.....#..#|....#.#.#|...#...#.|..#...#..|.#...#...|.#..#....|.###.....|.........',pic:'#########|#.......#|#.##....#|#.##..#.#|#....####|#.#.#####|#########|#########|.........',clock:'..#####..|.#.....#.|#...#...#|#...#...#|#...###.#|#.......#|#.......#|.#.....#.|..#####..',wx:'....###..|...#...#.|.###....#|#.......#|#.......#|.#######.|.........|..#.#.#..|.#.#.#...',time:'#########|.#.....#.|.#######.|..#####..|...###...|...#.#...|..#.#.#..|.#.###.#.|#########',song:'...######|...######|...#....#|...#....#|...#....#|.###..###|####.####|####.####|.##...##.',work:'.........|.#######.|.#.....#.|.#.###.#.|.#.....#.|.#######.|.........|#########|.........',ny:'....#....|.#..#..#.|..#...#..|.........|###...###|.........|..#...#..|.#..#..#.|....#....'};
 for(const k in ICON)$('t-'+k).insertAdjacentHTML('afterbegin',`<svg viewBox="0 0 9 9" aria-hidden="true">${ICON[k].split('|').map((r,y)=>[...r].map((c,x)=>c==='#'?`<circle cx="${x+.5}" cy="${y+.5}" r=".46"/>`:'').join('')).join('')}</svg>`);
 { // bloki naprzeciwko, kilka okien się świeci; zawsze ten sam układ
   let q=7,s='',x=0;const r=()=>(q=q*16807%2147483647)/2147483647,w=1600;
@@ -890,6 +936,8 @@ const still=matchMedia('(prefers-reduced-motion:reduce)');
 function tick(t){if(t>=due){if(due&&!still.matches)fi=(fi+1)%show.frames.length;if(still.matches)fi=show.frames.length>2?Math.min(60,show.frames.length-1):0;due=t+show.frames[fi].ms;paint()}requestAnimationFrame(tick)}
 new ResizeObserver(()=>{paint();drawEdit()}).observe(cv);
 setInterval(()=>{if(S.tab==='clock')build()},10000);
+
+for(const k in WORK)dots('wk-'+k,wkFrames(k,0)[0].f,64);
 
 /* ---------- rysowanie ---------- */
 const ed=$('edit'),ex=ed.getContext('2d');let past=[],future=[];
@@ -928,8 +976,8 @@ function swatches(id,key,extra,fn){const b=$(id);b.innerHTML=extra+COL.map(([c,n
   b.addEventListener('click',e=>{const c=e.target.dataset?.c;if(c){S[key]=c;up();save();fn()}});inp.addEventListener('input',()=>{S[key]=inp.value;up();save();fn()});up()}
 swatches('tcol','tcol','<button role="radio" data-c="rainbow" aria-label="tęcza" style="background:linear-gradient(90deg,#f22,#fd0,#1c4,#0df,#25f,#f3b)"></button>',build);
 swatches('dcol','dcol','',()=>{if(S.tool==='rub'){S.tool='pen';$('tool').querySelectorAll('[data-v]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v==='pen'))}});
-const TABS=['text','draw','pic','clock','wx','time','song','ny'];
-function tab(t){S.tab=t;save();for(const k of TABS){$('p-'+k).hidden=k!==t;$('t-'+k).setAttribute('aria-selected',k===t);$('t-'+k).tabIndex=k===t?0:-1}if(t==='wx'){wxUI();wxLoad()}build();drawEdit()}
+const TABS=['text','draw','pic','clock','wx','work','time','song','ny'];
+function tab(t){S.tab=t;save();for(const k of TABS){$('p-'+k).hidden=k!==t;$('t-'+k).setAttribute('aria-selected',k===t);$('t-'+k).tabIndex=k===t?0:-1}if(t==='wx'){wxUI();wxLoad()}if(t==='work')wkUI();build();drawEdit()}
 TABS.forEach((k,i)=>{$('t-'+k).onclick=()=>tab(k);$('t-'+k).onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:TABS.length-1}[e.key];if(d){const n=TABS[(i+d)%TABS.length];tab(n);$('t-'+n).focus()}}});
 $('txt').value=S.txt;$('txt').oninput=()=>{S.txt=$('txt').value;save();build()};
 const spf=()=>{$('spf').hidden=S.move==='still';build()};pick('move','move',spf);pick('size','size',build);slide('speed','speed',build);
@@ -937,7 +985,7 @@ pick('tool','tool');const zoom=()=>{$('pan').max=W-S.zoom;S.pan=Math.min(S.pan,W
 $('pic').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await loadPic(f);build()}catch(x){log('Obraz: '+x.message);say('Nie umiem otworzyć tego pliku. Spróbuj JPG, PNG lub GIF.')}};
 const fit=()=>{$('posf').hidden=S.fit!=='crop';build()};pick('fit','fit',fit);slide('pos','pos',build);slide('cont','cont',build);flag('dith','dith');
 $('todraw').onclick=()=>{mark();art=show.frames[0].f.slice();S.art=[...art];tab('draw')};
-$('cstyle').innerHTML=['Postać','Klepsydra','Żaba','Dzwonek','Dinozaur','Klocki','Tęcza','Tarcza'].map((n,i)=>`<button data-v="${i+1}">${n}</button>`).join('');pick('cstyle','cstyle');flag('h24','h24');pick('tsec','tsec',build);pick('players','players',()=>{T.p%=S.players;build()});flag('snd','snd');$('nysnd').onclick=()=>{$('snd').click();nysnd()};const nysnd=()=>$('nysnd').setAttribute('aria-pressed',S.snd);nysnd();$('snd').addEventListener('click',nysnd);flag('auto','auto');flag('flip','flip');$('flip').addEventListener('click',()=>WX.dirty=true);$('h24').addEventListener('click',()=>WX.dirty=true);flag('wclk','wclk');$('wclk').addEventListener('click',wxTouch);pick('wsec','wsec',wxTouch);
+$('cstyle').innerHTML=['Postać','Klepsydra','Żaba','Dzwonek','Dinozaur','Klocki','Tęcza','Tarcza'].map((n,i)=>`<button data-v="${i+1}">${n}</button>`).join('');pick('cstyle','cstyle');flag('h24','h24');pick('tsec','tsec',build);pick('players','players',()=>{T.p%=S.players;build()});flag('snd','snd');$('nysnd').onclick=()=>{$('snd').click();nysnd()};const nysnd=()=>$('nysnd').setAttribute('aria-pressed',S.snd);nysnd();$('snd').addEventListener('click',nysnd);flag('auto','auto');flag('flip','flip');$('flip').addEventListener('click',()=>WX.dirty=true);$('h24').addEventListener('click',()=>WX.dirty=true);flag('wclk','wclk');$('wclk').addEventListener('click',wxTouch);pick('wsec','wsec',wxTouch);pick('wdur','wdur',wkRe);
 
 swatches('kcol','kcol','<button role="radio" data-c="rainbow" aria-label="tęcza" style="background:linear-gradient(90deg,#f22,#fd0,#1c4,#0df,#25f,#f3b)"></button>',()=>{K.frames=null;build()});pick('kmode','kmode',resing);pick('klang','lang',listUI);flag('kauto','kauto');flag('guard','guard');flag('more','more');listUI();
 const say=t=>$('msg').textContent=t;
@@ -953,7 +1001,7 @@ async function act(start,fn,ok){if(busy)return;busy=true;foot();say(start);
   busy=false;$('bar').style.width=0;foot();showCon();if(K.want){const[v,b,l,at]=K.want;K.want=null;sing(v,l?b+(Date.now()-at)/1000/spb(K.c):b,l)}}
 $('con').onclick=()=>{if(live()){if(T.on)halt();nyStop();wxStop();stopSong();dev.gatt.disconnect();say('Rozłączono. Panel dalej wyświetla ostatnią treść.')}else act('Łączę z panelem…',async()=>{},'Połączono z panelem')};
 $('send').onclick=()=>{
-  if(S.tab==='time')return timeButton();if(S.tab==='wx')return wxButton();if(S.tab==='ny')return nyButton();nyStop();wxStop();
+  if(S.tab==='time')return timeButton();if(S.tab==='wx')return wxButton();if(S.tab==='work')return wkSend();if(S.tab==='ny')return nyButton();nyStop();wxStop();
   if(T.on)halt();if(S.tab==='song')return sing(0,0,!!K.c.timed);stopSong();
   if(S.tab==='clock'){const style=S.cstyle,h24=S.h24?1:0;return act('Ustawiam zegar…',again=async()=>{const t=new Date();await clockSync();const r=await cmd([11,0,6,1,style,h24,0,t.getFullYear()%100,t.getMonth()+1,t.getDate(),t.getDay()||7]);if(!r||r[4]!==1)throw Error('noack')},'Zegar działa na panelu')}
   const src=S.flip?{pal:show.pal,frames:show.frames.map(({f,ms})=>({f:f.slice().reverse(),ms}))}:show,g=gif(src);
@@ -965,7 +1013,7 @@ const bv=()=>$('briv').textContent=S.bri+'%';let bt;bv();slide('bri','bri',()=>{
 $('copy').onclick=async()=>{const t=navigator.userAgent+'\n'+logs.join('\n');try{await navigator.clipboard.writeText(t);$('copy').textContent='Skopiowano'}catch{$('copy').textContent='Zaznacz tekst poniżej i skopiuj'}setTimeout(()=>$('copy').textContent='Kopiuj dziennik',2500)};
 const warn=!navigator.bluetooth?'Ta przeglądarka nie łączy stron z Bluetooth. Użyj Chrome na Androidzie.':self!==top?'W tym oknie Bluetooth nie działa. Otwórz stronę bezpośrednio w Chrome.':'';
 if(warn){$('warn').hidden=false;$('warn').firstElementChild.textContent=warn}
-self.__test={gif:()=>gif(show),show:()=>show,K,beatNow,find,timed,songFrames,S,NY,nyClock,timeFrame,WX,wxPages,wxFrames,sunTimes,skyIcon,wxStop};
+self.__test={gif:()=>gif(show),show:()=>show,K,beatNow,find,timed,songFrames,S,NY,nyClock,timeFrame,WX,WK,wkFrames,wkTime,wxPages,wxFrames,sunTimes,skyIcon,wxStop};
 spf();fit();zoom();tab(TABS.includes(S.tab)?S.tab:'text');requestAnimationFrame(tick);
 }
 </script>
