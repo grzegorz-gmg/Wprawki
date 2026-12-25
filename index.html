@@ -1093,7 +1093,7 @@ function room1(f,i,{girl=0,sing=0,glad=0,got=0}){for(let x=0;x<W;x++)f[15*W+x]=X
 const HX={hold:[],on:false,id:0,seg:null,next:0,anim:[],cards:[],turn:0,pv:null,dirty:false};
 const lines=t=>(t||'').split(/\n/).map(x=>x.trim()).filter(Boolean),guests=()=>(S.hn||'').split(/[\n,;]/).map(x=>x.trim()).filter(Boolean);
 const seen={},pull=(key,make)=>{if(!HX[key]?.length){const d=HX[key]=mix(make());if(d.length>2&&d.slice(0,2).includes(seen[key]))d.push(...d.splice(0,2))}return seen[key]=HX[key].shift()};
-function hxAnim(){const f=HX.on&&S.hf;if(f){S.hf='';save()}const k=f&&S.hx.includes(f)?f:pull('anim',()=>Object.keys(SCENE).filter(x=>S.hx.includes(x)));if(!k)return null;const fr=SCENE[k][1]();return MIRROR.includes(k)&&Math.random()<.5?fr.map(({f,ms})=>{const o=new Uint32Array(N);for(let y=0;y<H;y++)for(let x=0;x<W;x++)o[y*W+x]=f[y*W+W-1-x];return{f:o,ms}}):fr}
+function hxAnim(){const f=(HX.on||!HX.pv)&&S.hf;if(f&&HX.on){S.hf='';save()}const k=f&&S.hx.includes(f)?f:pull('anim',()=>Object.keys(SCENE).filter(x=>S.hx.includes(x)));if(!k)return null;const fr=SCENE[k][1]();return MIRROR.includes(k)&&Math.random()<.5?fr.map(({f,ms})=>{const o=new Uint32Array(N);for(let y=0;y<H;y++)for(let x=0;x<W;x++)o[y*W+x]=f[y*W+W-1-x];return{f:o,ms}}):fr}
 const MIRROR=['ride','train','angel','kings','cat','star','town','baby'];
 const KIND={wish:()=>{const t=pull('wish',()=>lines(S.hw));return card(t,{k:rnd(4)|0})},name:()=>card(pull('name',guests),{icon:'heart',c:XC.w}),
  sing:()=>[...card('Śpiewamy!',{icon:'note',c:XC.i}),...card(pull('carol',()=>CAROLS.filter(c=>c.l==='pl').map(c=>c.t)),{c:XC.y})],play:()=>card(pull('game',()=>GAMES),{c:XC.p})};
@@ -1140,7 +1140,8 @@ $('hall').onclick=()=>{const all=[...$('hset').children].map(b=>b.dataset.k);S.h
 $('hset').onclick=e=>{const k=e.target.dataset?.k;if(!k)return;S.hx=S.hx.includes(k)?S.hx.filter(x=>x!==k):[...S.hx,k];hxTouch()};
 for(const[id,key]of[['hw','hw'],['hn','hn']]){let t;$(id).value=S[key];$(id).oninput=()=>{S[key]=$(id).value;save();hxUI();clearTimeout(t);t=setTimeout(hxTouch,2500)}}
 $('hdraw').onclick=hxDraw;
-function hxView(){const g=HX.seg||(HX.pv||={frames:hxBlock(26000),at:Date.now()}),tot=g.tot||=span(g.frames);let r=Math.max(0,Date.now()-g.at)%tot,i=0;while(i<g.frames.length-1&&r>=g.frames[i].ms)r-=g.frames[i++].ms;return g.frames[i].f}
+function hxView(){if(!HX.seg&&(!HX.pv||Date.now()-HX.pv.at>=span(HX.pv.frames)))HX.pv={frames:hxBlock(26000),at:Date.now()}; // bez panelu podgląd też idzie dalej, zestaw za zestawem
+  const g=HX.seg||HX.pv,tot=g.tot||=span(g.frames);let r=Math.max(0,Date.now()-g.at)%tot,i=0;while(i<g.frames.length-1&&r>=g.frames[i].ms)r-=g.frames[i++].ms;return g.frames[i].f}
 setInterval(()=>{if(S.tab!=='xm')return;const f=still.matches?(HX.pv||hxView(),(HX.seg||HX.pv).frames.at(-1).f):hxView();if(f!==show.frames[0].f){show={frames:[{f,ms:1000}],pal:[0]};fi=0;paint()}},50);
 
 /* ---------- wygląd strony ---------- */
