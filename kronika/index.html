@@ -144,6 +144,7 @@ header{height:56px;gap:0;padding:0 4px 0 16px}#name{flex:1;max-width:none;text-a
 .tl{list-style:none;margin:0;padding:0 8px 0 16px}.tl li{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;padding:8px 0;align-items:start;line-height:1.35}.tl li+li{border-top:1px solid var(--line)}.tl time{font-weight:600;font-variant-numeric:tabular-nums;color:var(--mute)}.tl b{font-weight:600;overflow-wrap:anywhere}.tl small,.tl .n{display:block}.tl small{color:var(--mute)}.tl .n{font-size:15px}.tl .ib{margin:-8px 0}
 .st{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;padding:6px 8px 12px 16px}.st b{display:block;font-weight:600;margin-bottom:2px}.st p{white-space:pre-line;overflow-wrap:anywhere}.st .ib{margin-top:-8px}
 .ph3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 16px}.ph3 button{aspect-ratio:1;overflow:hidden;border-radius:6px;background:var(--soft)}.ph3 img{width:100%;height:100%;object-fit:cover;display:block}
+.adds{display:flex;flex-wrap:wrap;gap:8px;padding:6px 16px 4px}
 .none{color:var(--mute);font-size:15px}
 </style>
 <aside id="card" aria-label="Karta osoby" hidden></aside>
@@ -216,7 +217,25 @@ const nid=s=>slug(s)+'-'+Math.random().toString(36).slice(2,6);
 const P=id=>db.p[id],fn=p=>p?[p.given,p.surname].filter(Boolean).join(' ')||'Bez imienia':'Nieznana osoba';
 const g1=p=>p?p.given.split(' ')[0]||fn(p):'nieznana osoba';
 const fams=id=>Object.values(db.f).filter(f=>f.partners.includes(id)).sort((a,b)=>key(a.start)-key(b.start));
-const upF=id=>{const a=Object.values(db.f).filter(f=>f.children.some(c=>c.id===id));return a.find(f=>f.children.find(c=>c.id===id).rel!=='przybrane')||a[0]};
+/* rodzina, w której osoba jest dzieckiem: najpierw biologiczna, potem ta z większą liczbą znanych rodziców */
+const relIn=(f,id)=>f.children.find(c=>c.id===id)?.rel||'biologiczne';
+const upF=id=>Object.values(db.f).filter(f=>f.children.some(c=>c.id===id)).sort((a,b)=>['biologiczne','adoptowane','przybrane'].indexOf(relIn(a,id))-['biologiczne','adoptowane','przybrane'].indexOf(relIn(b,id))||known(b).length-known(a).length)[0];
+const known=f=>(f?.partners||[]).filter(x=>db.p[x]);
+const missing=u=>{const a=known(u);return a.length>1?[]:a.length?[db.p[a[0]].sex==='K'?'M':db.p[a[0]].sex==='M'?'K':'?']:['M','K']};
+const ROLE={M:'Dodaj tatę',K:'Dodaj mamę','?':'Dodaj drugiego rodzica'};
+function kin(id,up,o=new Set){for(const f of Object.values(db.f))for(const x of up?(f.children.some(c=>c.id===id)?known(f):[]):(f.partners.includes(id)?f.children.map(c=>c.id):[]))if(!o.has(x)){o.add(x);kin(x,up,o)}return o}
+/* Porządkowanie: ta sama para rodziców i to samo dziecko zapisane w kilku rodzinach łączy się w jedną. Zwraca liczbę scaleń. */
+function tidy(d){let n=0,again=true;const bio=c=>!c.rel||c.rel==='biologiczne';
+ const known=f=>f.partners.filter(x=>x&&d.p[x]),bare=f=>!f.start&&!f.church&&!f.ended;
+ for(const f of Object.values(d.f)){const seen=new Set;f.children=f.children.filter(c=>d.p[c.id]&&!f.partners.includes(c.id)&&!seen.has(c.id)&&seen.add(c.id))}
+ while(again){again=false;const F=Object.values(d.f);
+  out:for(let i=0;i<F.length;i++)for(let j=i+1;j<F.length;j++){const a=F[i],b=F[j],ka=known(a),kb=known(b),all=[...new Set([...ka,...kb])];if(all.length>2)continue;
+   const child=a.children.some(c=>bio(c)&&b.children.some(k=>k.id===c.id&&bio(k))),pair=ka.length===2&&kb.length===2&&(bare(a)||bare(b));if(!child&&!pair)continue;
+   const[k,x]=kb.length>ka.length||kb.length===ka.length&&bare(a)&&!bare(b)?[b,a]:[a,b];
+   k.partners=[all[0]||null,all[1]||null];if(k.kind==='nieznany')k.kind=x.kind;for(const q of['start','place','church','churchPlace','ended','end'])if(!k[q]&&x[q])k[q]=x[q];
+   if(x.note&&x.note!==k.note)k.note=[k.note,x.note].filter(Boolean).join('\n');for(const c of x.children)if(!k.children.some(y=>y.id===c.id))k.children.push(c);delete d.f[x.id];n++;again=true;break out}}
+ for(const f of Object.values(d.f))if(known(f).length+f.children.length<2)delete d.f[f.id];
+ return n}
 const other=(f,id)=>f.partners[0]===id?f.partners[1]:f.partners[0];
 const kids=f=>f.children.filter(c=>P(c.id)).slice().sort((a,b)=>key(P(a.id).birth?.date)-key(P(b.id).birth?.date));
 const life=p=>{const b=yr(p.birth?.date),d=yr(p.death?.date);if(p.dead)return b||d?(b||'?')+'–'+(d||'?'):'nie żyje';return b?'ur. '+b:''};
@@ -246,12 +265,12 @@ function hydrate(){$$('img[data-f]:not([src])').forEach(async i=>{try{const u=aw
 
 /* ───── układ drzewa ───── */
 const KH=140,DROP=70,S=172,W=140,RH=222,GAP=20;
-function lay(){const nodes=[],links=[],shown=new Set;
+function lay(){const nodes=[],links=[],shown=new Set,once=new Set;
  const add=(id,x,y,o={})=>{nodes.push({id,x,y,...o});if(id)shown.add(id)};
  function desc(id,depth,path){ // blok potomków; x=0 to środek osoby
   const o={n:[{id,x:0,y:0}],k:[],l:W/2,r:W/2,rl:-W/2,rr:W/2};
-  const us=path.includes(id)?[]:fams(id);if(!us.length)return o;
-  const gr=us.map(f=>{const ks=depth>0?kids(f):[];let cur=0;const bl=ks.map((c,i)=>{const b=desc(c.id,depth-1,[...path,id]);const x=i?cur+GAP+b.l:0;cur=x+b.r;return{b,x,c}});
+  const us=fams(id).filter(f=>!once.has(f.id));us.forEach(f=>once.add(f.id));once.add(id);if(!us.length)return o;
+  const gr=us.map(f=>{const ks=depth>0?kids(f).filter(c=>!once.has(c.id)):[];let cur=0;const bl=ks.map((c,i)=>{const b=desc(c.id,depth-1,[...path,id]);const x=i?cur+GAP+b.l:0;cur=x+b.r;return{b,x,c}});
    if(!bl.length)return{f,bl,l:0,r:0};const mid=(bl[0].x+bl.at(-1).x)/2;bl.forEach(q=>q.x-=mid);return{f,bl,l:bl[0].b.l-bl[0].x,r:bl.at(-1).x+bl.at(-1).b.r}});
   const kx=[0];for(let i=1;i<gr.length;i++)kx.push(kx[i-1]+Math.max(S,gr[i-1].r+gr[i].l+GAP));
   const me=gr.length>1?(kx[0]+kx[1])/2:-S/2;
@@ -261,20 +280,23 @@ function lay(){const nodes=[],links=[],shown=new Set;
    g.bl.forEach(q=>{const cx=k+q.x;q.b.n.forEach(n=>o.n.push({...n,x:n.x+cx,y:n.y+RH}));q.b.k.forEach(l=>o.k.push(sh(l,cx,RH)));o.k.push({t:'c',f:g.f,x1:k,y1:0,x2:cx,y2:RH,rel:q.c.rel})});
    o.l=Math.max(o.l,g.l-k,W/2-px);o.r=Math.max(o.r,g.r+k,W/2+px);o.rl=Math.min(o.rl,px-W/2);o.rr=Math.max(o.rr,px+W/2)});
   return o}
- const sh=(l,dx,dy)=>l.t==='u'?{...l,a:l.a+dx,b:l.b+dx,k:l.k+dx,y:l.y+dy}:{...l,x1:l.x1+dx,x2:l.x2+dx,y1:l.y1+dy,y2:l.y2+dy};
+ const sh=(l,dx,dy)=>l.t==='g'?{...l,x1:l.x1+dx,x2:l.x2+dx,y:l.y+dy}:l.t==='u'?{...l,a:l.a+dx,b:l.b+dx,k:l.k+dx,y:l.y+dy}:{...l,x1:l.x1+dx,x2:l.x2+dx,y1:l.y1+dy,y2:l.y2+dy};
+ function half(f,id,a,depth,path){const o={n:[],k:[]},ro=missing(f)[0],A=anc(a,depth-1,[...path,id]),sd=ro==='M'?1:-1,d=Math.max(S,(sd>0?A.l:A.r)+W/2+GAP)/2;
+  o.n.push({id:a,x:sd*d,y:-RH},{id:null,add:id,role:ro,x:-sd*d,y:-RH});A.n.forEach(n=>o.n.push({...n,x:n.x+sd*d,y:n.y-RH}));A.k.forEach(l=>o.k.push(sh(l,sd*d,-RH)));
+  o.k.push({t:'g',x1:-d,x2:d,y:-RH},{t:'c',f,x1:0,y1:-RH,x2:0,y2:0,rel:relIn(f,id)});o.l=o.r=d+Math.max(A.l,A.r);return o}
  function anc(id,depth,path){const o={n:[],k:[],l:W/2,r:W/2},f=depth>0&&!path.includes(id)?upF(id):null;if(!f)return o;
-  let[a,b]=f.partners.filter(x=>P(x));if(!a)return o;if(b&&P(a).sex==='K'&&P(b).sex==='M')[a,b]=[b,a];const rel=f.children.find(c=>c.id===id).rel;
+  let[a,b]=known(f);if(!a)return o;if(!b&&!ro&&id===ui.focus)return half(f,id,a,depth,path);if(b&&P(a).sex==='K'&&P(b).sex==='M')[a,b]=[b,a];const rel=f.children.find(c=>c.id===id).rel;
   if(!b){const A=anc(a,depth-1,[...path,id]);o.n.push({id:a,x:0,y:-RH});A.n.forEach(n=>o.n.push({...n,y:n.y-RH}));A.k.forEach(l=>o.k.push(sh(l,0,-RH)));o.k.push({t:'c',f,x1:0,y1:-RH+DROP,x2:0,y2:0,rel});o.l=A.l;o.r=A.r;return o}
   const A=anc(a,depth-1,[...path,id]),B=anc(b,depth-1,[...path,id]),d=Math.max(S,A.r+B.l+GAP)/2;
   for(const[Q,q,x]of[[A,a,-d],[B,b,d]]){o.n.push({id:q,x,y:-RH});Q.n.forEach(n=>o.n.push({...n,x:n.x+x,y:n.y-RH}));Q.k.forEach(l=>o.k.push(sh(l,x,-RH)))}
   o.k.push({t:'u',f,a:-d,b:d,k:0,y:-RH},{t:'c',f,x1:0,y1:-RH,x2:0,y2:0,rel});o.l=d+A.l;o.r=d+B.r;return o}
  const id=ui.mode==='all'?ui.root:ui.focus;if(!P(id))return{nodes,links};
  const D=desc(id,ui.mode==='all'?30:2,[]);D.n.forEach(n=>add(n.id,n.x,n.y,{partner:n.partner,ghostOf:n.ghostOf}));links.push(...D.k);
- if(ui.mode!=='all'){nodes[0].foc=1;const A=anc(id,2,[]);A.n.forEach(n=>add(n.id,n.x,n.y));links.push(...A.k);
-  const f=upF(id),y1=f?.partners.filter(x=>P(x)).length>1?-RH:-RH+DROP;if(f){const ks=kids(f),i=ks.findIndex(c=>c.id===id);
+ if(ui.mode!=='all'){nodes[0].foc=1;const A=anc(id,2,[]);A.n.forEach(n=>add(n.id,n.x,n.y,{add:n.add,role:n.role}));links.push(...A.k);
+  const f=upF(id),y1=-RH;if(f){const ks=kids(f),i=ks.findIndex(c=>c.id===id);
    ks.slice(0,i).reverse().forEach((c,j)=>{const x=D.rl-GAP-W/2-j*(W+GAP);add(c.id,x,0,{sib:1});links.push({t:'c',f,x1:0,y1,x2:x,y2:0,rel:c.rel})});
    ks.slice(i+1).forEach((c,j)=>{const x=D.rr+GAP+W/2+j*(W+GAP);add(c.id,x,0,{sib:1});links.push({t:'c',f,x1:0,y1,x2:x,y2:0,rel:c.rel})})}
-  if(!ro&&(!f||!f.partners.some(x=>P(x)))){nodes.push({x:0,y:-RH,add:id});links.push({t:'c',f:{},x1:0,y1:-RH+DROP,x2:0,y2:0,ghost:1})}}
+  if(!ro&&!known(f).length){nodes.push({x:-S/2,y:-RH,add:id,role:'M'},{x:S/2,y:-RH,add:id,role:'K'});links.push({t:'g',x1:-S/2,x2:S/2,y:-RH},{t:'c',f:{},x1:0,y1:-RH,x2:0,y2:0,ghost:1})}}
  for(const n of nodes)if(n.id){const s=new Set;const u=upF(n.id);u?.partners.forEach(x=>P(x)&&s.add(x));for(const f of fams(n.id)){const q=other(f,n.id);if(P(q))s.add(q);f.children.forEach(c=>P(c.id)&&s.add(c.id))}n.hid=[...s].filter(x=>!shown.has(x)).length}
  return{nodes,links}}
 function elbow(x1,y1,x2,y2,ym){const r=Math.min(16,Math.abs(x2-x1)/2),s=Math.sign(x2-x1);return r<1?`M${x1} ${y1}V${y2}`:`M${x1} ${y1}V${ym-r}Q${x1} ${ym} ${x1+s*r} ${ym}H${x2-s*r}Q${x2} ${ym} ${x2} ${ym+r}V${y2}`}
@@ -284,15 +306,15 @@ const ui={view:'tree',mode:'near',focus:null,root:null,sel:null,s:1,x:0,y:0};
 let bounds={x0:0,x1:1,y0:0,y1:1},spot={x:0,y:0};const els=new Map;
 function drawTree(){const L=lay(),box=$('#nodes'),seen=new Set,cnt={};
  let g='',pl='';
- for(const l of L.links){
+ for(const l of L.links){if(l.t==='g'){g+=`<path d="M${l.x1} ${l.y}H${l.x2}" class="c" stroke-dasharray="3 5"/>`;continue}
   if(l.t==='u'){const dash=l.f.kind!=='slub'?' stroke-dasharray="5 5"':'',o=(l.lane-1)*7,x=l.a+48-o*2,t=l.y-KH/2-10-o,kv=l.k;
    g+=l.lane?`<path d="M${x} ${l.y-KH/2}V${t+6}Q${x} ${t} ${x+6} ${t}H${kv-6}Q${kv} ${t} ${kv} ${t+6}V${l.y}H${l.b}" class="u"${dash}/>`:`<path d="M${l.a} ${l.y}H${l.b}" class="u"${dash}/>`;
    pl+=`<button class="lab${l.f.ended==='rozwod'||l.f.ended==='rozstanie'?' end':''}" data-u="${E(l.f.id)}" style="left:${kv}px;top:${l.y+KH/2+17}px">${E(uLab(l.f))}</button>`}
   else g+=`<path d="${elbow(l.x1,l.y1,l.x2,l.y2-KH/2,l.y2-KH/2-30)}" class="c"${l.rel==='adoptowane'||l.rel==='przybrane'||l.ghost?' stroke-dasharray="3 5"':''}/>`}
  $('#lines').innerHTML=`<style>.c{stroke:var(--wire)}.u{stroke:var(--ink)}</style><g fill="none" stroke-width="1.5">${g}</g>`;$('#pills').innerHTML=pl;
- for(const n of L.nodes){let k=n.id||(n.add?'add':'g'+n.ghostOf);cnt[k]=(cnt[k]||0)+1;k+=cnt[k];seen.add(k);const p=P(n.id);
+ for(const n of L.nodes){let k=n.id||(n.add?'add'+n.role:'g'+n.ghostOf);cnt[k]=(cnt[k]||0)+1;k+=cnt[k];seen.add(k);const p=P(n.id);
   let h;if(p)h=`<button class="open" data-id="${E(n.id)}" style="--c:${col(p)}" title="${E(fn(p))}">${ava(p)}<b class="cut">${E(p.given||'—')}</b><b class="cut">${E(p.surname||' ')}</b><small class="cut">${E(life(p))}</small></button>${n.hid?`<button class="more" data-foc="${E(n.id)}" aria-label="Pokaż bliskich: ${E(fn(p))}">+${n.hid}</button>`:''}`;
-  else if(n.add)h=`<button class="open ghost" data-add="${E(n.add)}">Dodaj rodzica</button>`;
+  else if(n.add)h=`<button class="open ghost" data-add="${E(n.add)}" data-role="${n.role}">${ROLE[n.role]}</button>`;
   else h=`<button class="open ghost" ${ro?'':`data-u="${E(n.ghostOf)}"`}>Partner nieznany</button>`;
   let e=els.get(k);const t=`translate(${n.x}px,${n.y}px)`;if(!e){e=document.createElement('div');els.set(k,e);box.append(e)}
   e.className='node'+(n.id&&n.id===ui.focus?' foc':'')+(n.sib?' sib':'')+(n.id&&n.id===ui.sel?' sel':'');if(e._h!==h)e.innerHTML=e._h=h;e.style.transform=t}
@@ -308,16 +330,16 @@ function fit(full,anim=true){const b=$('#tree').getBoundingClientRect();if(!b.wi
  s=ui.s=min;const ax=(size,a,z,c)=>(z-a)*s<=size?(size-(z-a)*s)/2-a*s:Math.min(-a*s,Math.max(size-z*s,size/2-c*s));ui.x=ax(b.width,bounds.x0,bounds.x1,spot.x);ui.y=ax(b.height,bounds.y0,bounds.y1,spot.y);apply()}
 function zoom(k,cx,cy){const s=Math.min(2.2,Math.max(.12,ui.s*k));k=s/ui.s;ui.x=cx-(cx-ui.x)*k;ui.y=cy-(cy-ui.y)*k;ui.s=s;apply()}
 /* ───── „Najbliżsi” na telefonie: zwykła przewijana strona, bez przesuwania i powiększania ───── */
-const row=(p,sub,act='foc')=>`<button class="row" data-${act}="${E(p.id)}">${ava(p)}<span class="t"><b>${E(fn(p))}</b><small>${E([sub,life(p)].filter(Boolean).join(', '))}</small></span>${ic('next')}</button>`;
+const row=(p,sub,act='foc',end='')=>`<button class="row" data-${act}="${E(p.id)}">${ava(p)}<span class="t"><b>${E(fn(p))}</b><small>${E([sub,life(p),end].filter(Boolean).join(', '))}</small></span>${ic('next')}</button>`;
 const plural=(n,a,b,c)=>n+' '+(n===1?a:n%10>1&&n%10<5&&!(n%100>11&&n%100<15)?b:c);
-const kidRow=(c,act)=>{const k=P(c.id),n=fams(c.id).reduce((x,f)=>x+kids(f).length,0);return row(k,c.rel&&c.rel!=='biologiczne'?c.rel:'',act).replace('</small>',(n?', '+plural(n,'dziecko','dzieci','dzieci'):'')+'</small>')};
+const kidRow=(c,act)=>{const k=P(c.id),n=fams(c.id).reduce((x,f)=>x+kids(f).length,0);return row(k,c.rel&&c.rel!=='biologiczne'?c.rel:'',act,n?plural(n,'dziecko','dzieci','dzieci'):'')};
 const unionBox=(f,id,act)=>{const q=P(other(f,id)),k=kids(f);return`<div class="un"><div class="hd"><span>${E(uHead(f))}</span><button class="ib dim ed" data-u="${E(f.id)}" aria-label="Edytuj związek">${ic('pen')}</button></div>${q?row(q,'',act):`<p class="none" style="padding:2px 16px 10px">Partner nieznany</p>`}<div class="kids">${k.map(c=>kidRow(c,act)).join('')}<button class="btn txt sm ed" data-kid="${E(f.id)}">Dodaj dziecko</button></div></div>`};
 const parents=u=>{const a=(u?.partners||[]).filter(x=>P(x));return a.length>1&&P(a[0]).sex==='K'&&P(a[1]).sex==='M'?[a[1],a[0]]:a};
 function sibs(id){const u=upF(id),sib=u?kids(u).filter(k=>k.id!==id):[],half=[];u?.partners.filter(x=>P(x)).forEach(x=>fams(x).forEach(f=>f!==u&&f.children.forEach(k=>P(k.id)&&k.id!==id&&!half.includes(k.id)&&!sib.some(s=>s.id===k.id)&&half.push(k.id))));const w=(p,h)=>p.sex==='K'?'siostra'+(h?' przyrodnia':''):p.sex==='M'?'brat'+(h?' przyrodni':''):'rodzeństwo'+(h?' przyrodnie':'');return[...sib.map(k=>[P(k.id),w(P(k.id))]),...half.map(k=>[P(k),w(P(k),1)])]}
-function drawNear(){const id=ui.focus,p=P(id),box=$('#near');if(!p){box.innerHTML='';return}const u=upF(id),pr=parents(u),us=fams(id),sb=sibs(id),miss=!ro&&pr.length<2;
+function drawNear(){const id=ui.focus,p=P(id),box=$('#near');if(!p){box.innerHTML='';return}const u=upF(id),pr=parents(u),us=fams(id),sb=sibs(id),ms=ro?[]:missing(u);
  const side=x=>{const g=parents(upF(x));return`<div>${g.length?`<div class="gp">${g.map(y=>`<button data-foc="${E(y)}"><b class="cut">${E(fn(P(y)))}</b><small class="cut">${E(life(P(y)))||'brak dat'}</small></button>`).join('')}</div><div class="stem"></div>`:'<span></span><span></span>'}<button class="pcard" data-foc="${E(x)}">${ava(P(x))}<b>${E(P(x).given||'—')}<br>${E(P(x).surname||'—')}</b><small>${E(life(P(x)))||'brak dat'}</small></button></div>`};
- const cells=[...pr.map(side),...(miss?[`<button class="pcard miss" data-addp="parent">${pr.length?'Dodaj drugiego rodzica':'Dodaj rodzica'}</button>`]:[])];
- box.innerHTML=`<div>${cells.length?`<div class="par${cells.length<2?' one':''}">${cells.join('')}</div>${cells.length>1?'<div class="join"></div>':''}<div class="stem"></div>`:''}
+ const gh=q=>`<button class="pcard miss" data-add="${E(id)}" data-role="${q}">${ROLE[q]}</button>`,cells=ms[0]==='M'&&pr.length?[gh('M'),...pr.map(side)]:[...pr.map(side),...ms.map(gh)];
+ box.innerHTML=`<div>${cells.length?`<div class="par${cells.length<2?' one':''}">${cells.map((c,i)=>c.replace('>',` style="grid-column:${i+1}">`)).join('')}</div>${cells.length>1?'<div class="join"></div>':''}<div class="stem"></div>`:''}
  <div class="fcard"><button class="in" data-id="${E(id)}">${ava(p)}<span class="t"><h2>${E(fn(p))}</h2><p>${E([life(p),age(p)].filter(Boolean).join(', '))}</p>${p.job?`<p>${E(p.job)}</p>`:''}</span></button><div class="two"${ro?' style="grid-template-columns:1fr"':''}><button class="btn" data-id="${E(id)}">Karta osoby</button><button class="btn pri ed" data-a="add">Dopisz</button></div></div>
  <section class="blk"><h3>Związki i dzieci<button class="btn txt sm ed" data-add2="partner">Dodaj partnera</button></h3>${us.map(f=>unionBox(f,id,'foc')).join('')||'<p class="none">Brak zapisanych związków.</p>'}</section>
  ${sb.length||!ro?`<section class="blk"><h3>Rodzeństwo<button class="btn txt sm ed" data-add2="sibling">Dodaj</button></h3>${sb.length?`<div class="list">${sb.map(([q,w])=>row(q,w)).join('')}</div>`:'<p class="none">Brak zapisanego rodzeństwa.</p>'}</section>`:''}</div>`}
@@ -371,7 +393,7 @@ function drawCard(){const c=$('#card'),p=P(ui.sel),was=c.dataset.p,y=c.scrollTop
  <div class="two"${ro?' style="grid-template-columns:1fr"':''}><button class="btn" data-foc="${E(p.id)}">Pokaż w drzewie</button><button class="btn pri ed" data-a="add">Dopisz</button></div>
  ${facts||p.note?`<div class="sec">${facts?`<dl class="fx">${facts}</dl>`:''}${p.note?`<p style="white-space:pre-line;padding-top:6px">${E(p.note)}</p>`:''}</div>`:''}
  <div class="sec"><h3>Związki i dzieci<button class="btn txt sm ed" data-add2="partner">Dodaj partnera</button></h3>${us.map(f=>unionBox(f,p.id,'id')).join('')||'<p class="none">Brak zapisanych związków.</p>'}</div>
- <div class="sec"><h3>Rodzice i rodzeństwo</h3>${rel||'<p class="none">Nie są jeszcze wpisani.</p>'}</div>
+ <div class="sec"><h3>Rodzice i rodzeństwo${u?`<button class="btn txt sm ed" data-u="${E(u.id)}">Zmień</button>`:''}</h3>${rel}<div class="adds ed">${[...missing(u).map(q=>`<button class="btn sm" data-add="${E(p.id)}" data-role="${q}">${ROLE[q]}</button>`),'<button class="btn sm" data-add2="sibling">Dodaj rodzeństwo</button>'].join('')}</div></div>
  <div class="sec"><h3>Ciekawostki<button class="btn txt sm ed" data-a="story">Dodaj</button></h3>${p.stories.map(s=>`<div class="st"><div>${s.title?`<b>${E(s.title)}</b>`:''}<p>${E(s.text)}</p></div><button class="ib dim ed" data-story="${E(s.id)}" aria-label="Edytuj ciekawostkę">${ic('pen')}</button></div>`).join('')||'<p class="none">Anegdota, ulubiona potrawa, powiedzonko.</p>'}</div>
  <div class="sec"><h3>Oś życia<button class="btn txt sm ed" data-a="event">Dodaj</button></h3><ul class="tl">${evs.map(e=>`<li><time>${E(pd(e.d)?.y||'')}</time><div><b>${E(e.t)}</b>${evMeta(e)?`<small>${E(evMeta(e))}</small>`:''}${e.n?`<span class="n">${E(e.n)}</span>`:''}</div>${e.ev?`<button class="ib dim ed" data-ev="${E(e.ev)}" aria-label="Edytuj wydarzenie">${ic('pen')}</button>`:e.u?`<button class="ib dim ed" data-u="${E(e.u)}" aria-label="Edytuj związek">${ic('pen')}</button>`:'<span></span>'}</li>`).join('')}</ul>${evs.length?'':'<p class="none">Brak wydarzeń.</p>'}</div>
  <div class="sec"><h3>Zdjęcia<button class="btn txt sm ed" data-a="addpic1">Dodaj</button></h3>${z.length?`<div class="ph3">${z.map(x=>`<button data-z="${E(x.id)}"><img data-f="${E(x.file)}" alt="${E(x.caption)}"></button>`).join('')}</div>`:'<p class="none">Nie ma jeszcze zdjęć tej osoby.</p>'}</div>`;
@@ -383,13 +405,13 @@ function enter(sp){if(sp===space)return;SP[space]={db,media,undo:[...undo],focus
  space=sp;db=o.db;media=o.media;undo.splice(0,undo.length,...o.undo);for(const k of['focus','root','sel','mode'])ui[k]=o[k];els.forEach(e=>e.remove());els.clear();$('#toast').hidden=true;$('#q').value='';$('#hits').hidden=true}
 async function go(sp){if(ro)return;enter(sp);try{localStorage.kronikaTryb=sp}catch{}if(innerWidth<1000)ui.sel=null;if(sp==='own'&&!Object.keys(db.p).length)ui.view='tree';render({fit:1,top:1,anim:false});
  if(sp==='own'){if(root)await recheck();else if(last&&state==='none')try{if(await last.queryPermission?.({mode:'readwrite'})==='granted'&&space==='own')await openFolder(last)}catch{}}}
-function change(fnc,msg){undo.push(snap());if(undo.length>60)undo.shift();fnc();render();toast((typeof msg==='function'?msg():msg)+(space==='demo'?' (tylko w przykładzie)':''),true);sync()}
+function change(fnc,msg){undo.push(snap());if(undo.length>60)undo.shift();fnc();tidy(db);render();toast((typeof msg==='function'?msg():msg)+(space==='demo'?' (tylko w przykładzie)':''),true);sync()}
 function back(){const s=undo.pop();if(!s)return;db=JSON.parse(s);render();toast('Cofnięto zmianę');sync()}
 function toast(t,u){const b=$('#toast');b.firstElementChild.textContent=t;b.lastElementChild.hidden=!u;b.style.paddingRight=u?'':'20px';b.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>b.hidden=true,u?7000:4500)}
 
 /* ───── formularze ───── */
 const dlg=$('#dlg'),frm=$('#frm');let onsub=null,again=null;
-function form(title,body,save,o={}){again=o.again||null;onsub=save;delete frm.dataset.sx;frm.dataset.new=/Now|Zacznij/.test(title)?1:'';dlg.classList.toggle('wide',!!o.wide);$('#dt').textContent=title;frm.innerHTML=`${body}<p class="err" hidden></p><div class="go">${save?`<button class="btn pri" value="ok">${o.ok||'Zapisz'}</button>`:''}${o.again?'<button class="btn" value="again">Zapisz i następne</button>':''}${o.del?`<button type="button" class="btn del" data-a="${o.del}">${o.delT||'Usuń'}</button>`:''}</div>`;if(!dlg.open)dlg.showModal();dlg.scrollTop=0;hydrate();hints();const f=frm.querySelector('[data-af]');if(f&&matchMedia('(hover:hover)').matches)f.focus()}
+function form(title,body,save,o={}){again=o.again||null;onsub=save;delete frm.dataset.sx;frm.dataset.new=/Now|Zacznij/.test(title)?1:'';dlg.classList.toggle('wide',!!o.wide);$('#dt').textContent=title;frm.innerHTML=`${body}<p class="err" hidden></p><div class="go">${save?`<button class="btn pri" value="ok">${o.ok||'Zapisz'}</button>`:''}${o.again?`<button class="btn" value="again">${o.againT||'Zapisz i następne'}</button>`:''}${o.del?`<button type="button" class="btn del" data-a="${o.del}">${o.delT||'Usuń'}</button>`:''}</div>`;if(!dlg.open)dlg.showModal();dlg.scrollTop=0;hydrate();hints();const f=frm.querySelector('[data-af]');if(f&&matchMedia('(hover:hover)').matches)f.focus()}
 const I=(n,l,v='',c='',x='')=>`<label class="l ${c}">${l}<input id="f-${n}" name="${n}" value="${E(v)}" autocomplete="off" ${x}></label>`;
 const DT=(n,l,v='',c='h')=>`<label class="l ${c}">${l}<input id="f-${n}" name="${n}" value="${E(pd(v)?fmt(v):v)}" autocomplete="off" data-date placeholder="14.06.1952, 1952, ok. 1890"><span class="hint"></span></label>`;
 const PLC=(n,l,v='',c='h')=>I(n,l,v,c,'list="places"')+'';
@@ -401,35 +423,46 @@ frm.addEventListener('input',e=>{if(e.target.matches('[data-date]'))hints();if(e
  if(e.target.name==='sex'){frm.dataset.sx=1;surn(e.target.value)}if(e.target.name==='dead')frm.querySelector('#deadbox').hidden=!e.target.checked;if(e.target.name==='ended')frm.querySelector('#endbox').hidden=!e.target.value||e.target.value==='smierc'});
 frm.addEventListener('submit',e=>{e.preventDefault();const v=Object.fromEntries(new FormData(frm));const er=onsub?.(v);if(er){const b=frm.querySelector('.err');b.textContent=er;b.hidden=false;b.scrollIntoView({block:'nearest'});return}if(e.submitter?.value==='again'&&again)again();else dlg.close()});
 const blank=v=>({id:nid([v.given,v.surname].join(' ')),given:(v.given||'').trim(),surname:(v.surname||'').trim(),maiden:(v.maiden||'').trim(),sex:v.sex||'?',birth:{date:canon(v.bd),place:(v.bp||'').trim()},dead:!!v.dead,death:{date:v.dead?canon(v.dd):'',place:v.dead?(v.dp||'').trim():''},job:(v.job||'').trim(),note:(v.note||'').trim(),events:[],stories:[]});
-const personF=p=>`<div class="f">${I('given','Imię lub imiona',p.given,'h','data-af')}${I('surname','Nazwisko',p.surname,'h')}${I('maiden','Nazwisko rodowe, jeśli inne',p.maiden)}${CH('sex','Płeć',SEX,p.sex||'?')}${DT('bd','Data urodzenia',p.birth?.date)}${PLC('bp','Miejsce urodzenia',p.birth?.place)}<label class="ck"><input type="checkbox" id="f-dead" name="dead" value="1"${p.dead?' checked':''}>Nie żyje</label><div id="deadbox" class="f"${p.dead?'':' hidden'}>${DT('dd','Data śmierci',p.death?.date)}${PLC('dp','Miejsce śmierci',p.death?.place)}</div>${I('job','Zawód lub zajęcie',p.job)}<label class="l">Kilka zdań o tej osobie<textarea id="f-note" name="note">${E(p.note)}</textarea></label></div>`;
+const personF=p=>`<div class="f">${I('given','Imię lub imiona',p.given,'h','data-af')}${I('surname','Nazwisko',p.surname,'h')}${I('maiden','Nazwisko rodowe, jeśli inne',p.maiden)}${CH('sex','Płeć',SEX,p.sex||'?')}${DT('bd','Data urodzenia',p.birth?.date)}${PLC('bp','Miejsce urodzenia',p.birth?.place)}<label class="ck"><input type="checkbox" id="f-dead" name="dead" value="1"${p.dead?' checked':''}>Nie żyje</label><div id="deadbox" class="f"${p.dead?'':' hidden'}>${DT('dd','Data śmierci',p.death?.date)}${PLC('dp','Miejsce śmierci',p.death?.place)}</div>${I('job','Zawód lub zajęcie',p.job)}<label class="l">Kilka zdań o tej osobie<textarea id="f-note" name="note">${E(p.note)}</textarea></label>${p.id&&Object.keys(db.p).length>1?`<button type="button" class="btn sm" data-a="dup" style="justify-self:start">Ta osoba jest wpisana dwa razy</button>`:''}</div>`;
 const chk=v=>!v.given?.trim()&&!v.surname?.trim()?'Wpisz przynajmniej imię albo nazwisko.':v.dead&&pd(v.bd)&&pd(v.dd)&&pd(v.dd).y<pd(v.bd).y?'Data śmierci jest wcześniejsza niż data urodzenia.':'';
 function editPerson(id){const p=P(id);form('Edycja danych',personF(p),v=>{const er=chk(v);if(er)return er;change(()=>{const n=blank(v);for(const k of['given','surname','maiden','sex','birth','dead','death','job','note'])db.p[id][k]=n[k]},'Zapisano: '+[v.given,v.surname].join(' '))},{del:'delperson',delT:'Usuń osobę'})}
 function first(){form('Zacznij od siebie',personF({}),v=>{const er=chk(v);if(er)return er;const n=blank(v);change(()=>{db.p[n.id]=n;ui.focus=ui.sel=n.id},'Dodano: '+fn(n));render({fit:1})})}
-function addMenu(id){const p=P(id),u=upF(id),full=u&&u.partners.filter(x=>P(x)).length>1;form('Dopisz: '+fn(p),`<div class="pick">${[['partner','Partnera lub małżonka','także kolejny związek'],['child','Dziecko','wybierzesz, z którego związku'],['parent','Rodzica',full?'oboje są już wpisani':'matkę lub ojca'],['sibling','Rodzeństwo','pełne lub przyrodnie']].map(([k,a,b])=>`<button type="button" data-add2="${k}"${k==='parent'&&full?' disabled':''}>${a}<small>${b}</small></button>`).join('')}<button type="button" data-a="event">Wydarzenie<small>chrzest, szkoła, przeprowadzka</small></button><button type="button" data-a="story">Ciekawostkę<small>anegdota, wspomnienie</small></button><button type="button" data-a="addpic1">Zdjęcia<small>z galerii lub z dysku</small></button></div>`)}
+function addMenu(id){const p=P(id),u=upF(id),L=[...missing(u).map(q=>['parent',{M:'Tatę',K:'Mamę','?':'Drugiego rodzica'}[q],'rodzic: '+g1(p),q]),['partner','Partnera lub małżonka','także kolejny związek'],['child','Dziecko',fams(id).length>1?'wybierzesz, z którego związku':'syna lub córkę'],['sibling','Rodzeństwo','pełne lub przyrodnie']];
+ form('Dopisz: '+fn(p),`<div class="pick">${L.map(([k,a,b,q])=>`<button type="button" data-add2="${k}"${q?` data-role="${q}"`:''}>${a}<small>${E(b)}</small></button>`).join('')}<button type="button" data-a="event">Wydarzenie<small>chrzest, szkoła, przeprowadzka</small></button><button type="button" data-a="story">Ciekawostkę<small>anegdota, wspomnienie</small></button><button type="button" data-a="addpic1">Zdjęcia<small>z galerii lub z dysku</small></button></div>`)}
 const pair=f=>f.partners.map(x=>P(x)?g1(P(x)):'nieznany partner').join(' i ')+(uYears(f)?', '+uYears(f):'');
 const newF=(a,b,o={})=>{const f={id:nid('rodzina-'+(P(a)?.surname||P(b)?.surname||'')),partners:[a||null,b||null],kind:'slub',start:'',place:'',ended:'',end:'',note:'',children:[],...o};db.f[f.id]=f;return f};
-function addRel(rel,id,fam){const p=P(id),u=upF(id),T={partner:'Nowy partner',child:'Nowe dziecko',parent:'Nowy rodzic',sibling:'Nowe rodzeństwo'}[rel];
- let opts=[],lab='';if(rel==='child'){opts=[...fams(id).map(f=>[f.id,'z: '+(P(other(f,id))?fn(P(other(f,id))):'nieznany partner')+(uYears(f)?' ('+uYears(f)+')':'')]),['new','inny lub nieznany partner']];lab='Z którego związku?'}
- if(rel==='sibling'){const s=new Set(u?[u]:[]);u?.partners.filter(x=>P(x)).forEach(x=>fams(x).forEach(f=>s.add(f)));opts=[...s].map(f=>[f.id,(f===u?'pełne: ':'przyrodnie: ')+pair(f)]);if(!u)opts=[['new','ci sami rodzice, jeszcze niewpisani']];lab='Kim są rodzice?'}
- const near=new Set([id,...(u?.partners||[]),...fams(id).flatMap(f=>rel==='partner'?f.partners:f.children.map(c=>c.id))]);
- const ex=Object.values(db.p).filter(x=>!near.has(x.id)).sort((a,b)=>fn(a).localeCompare(fn(b),'pl'));
- let sn='',sx='?';if(rel==='child'){const f=db.f[fam]||fams(id)[0],q=f&&P(other(f,id));const m=[p,q].find(x=>x?.sex==='M');sn=(m||p).surname}if(rel==='sibling')sn=p.maiden||p.surname;if(rel==='parent'){const o=P(u?.partners.find(x=>P(x)));sx=o?.sex==='M'?'K':'M';sn=sx==='M'?(p.maiden||p.surname):''}if(rel==='partner')sx=p.sex==='M'?'K':p.sex==='K'?'M':'?';
- form(T+': '+g1(p),`<div class="f">${ex.length?CH('src','Kogo dodajesz?',[['new','Nową osobę'],['old','Kogoś, kto już jest w drzewie']],'new'):''}
+function addRel(rel,id,fam,role){const p=P(id),u=upF(id),us=fams(id),T=rel==='parent'?{M:'Dodaj tatę dla: ',K:'Dodaj mamę dla: ','?':'Dodaj rodzica dla: '}[role||(role=missing(u)[0]||'?')]+fn(p):{partner:'Nowy partner: ',child:'Nowe dziecko: ',sibling:'Nowe rodzeństwo: '}[rel]+fn(p);
+ const names=f=>kids(f).map(c=>g1(P(c.id))).join(', ');let opts=[],lab='';
+ /* rodzina, w której jest dziecko, ale brakuje drugiego rodzica */
+ const open=us.filter(f=>known(f).length<2&&f.children.length);
+ if(rel==='child'){opts=[...us.map(f=>[f.id,P(other(f,id))?fn(P(other(f,id))):'nieznany'+(names(f)?' (rodzic: '+names(f)+')':'')]),...(us.some(f=>known(f).length<2)?[]:[['new','nie wiem lub ktoś inny']])];lab='Drugi rodzic';if(opts.length<2)lab=''}
+ if(rel==='partner'&&open.length){opts=[...open.map(f=>[f.id,'Tak, rodzic: '+names(f)]),['new','Nie, bez wspólnych dzieci']];lab='Czy to drugi rodzic?'}
+ if(rel==='sibling'){const a=known(u);opts=u?[[u.id,a.length?'ci sami: '+a.map(x=>g1(P(x))).join(' i '):'ci sami, jeszcze niewpisani']]:[['new','ci sami, jeszcze niewpisani']];
+  a.forEach(x=>{fams(x).forEach(f=>f!==u&&opts.push([f.id,'przyrodnie: '+pair(f)]));if(a.length>1)opts.push(['half:'+x,'przyrodnie: tylko '+g1(P(x))])});lab=opts.length>1?'Rodzice':''}
+ const up=kin(id,true),down=kin(id,false),no=new Set([id]);if(rel==='child'){up.forEach(x=>no.add(x));us.forEach(f=>f.children.forEach(c=>no.add(c.id)))}if(rel==='parent'){down.forEach(x=>no.add(x));known(u).forEach(x=>no.add(x))}if(rel==='partner'){up.forEach(x=>no.add(x));down.forEach(x=>no.add(x));us.forEach(f=>no.add(other(f,id)))}if(rel==='sibling'){up.forEach(x=>no.add(x));down.forEach(x=>no.add(x));u?.children.forEach(c=>no.add(c.id))}
+ const ex=Object.values(db.p).filter(x=>!no.has(x.id)&&!(rel==='parent'&&role!=='?'&&x.sex!=='?'&&x.sex!==role)).sort((a,b)=>fn(a).localeCompare(fn(b),'pl'));
+ let sn='',sx='?';if(rel==='child'){const q=us.map(f=>P(other(f,id)));sn=([p,...q].find(x=>x?.sex==='M')||p).surname}if(rel==='sibling')sn=p.maiden||p.surname;if(rel==='parent'){sx=role;sn=p.maiden||p.surname;if(sx==='K')sn=sn.replace(/(s|c|dz)ki$/,'$1ka');if(sx==='M')sn=sn.replace(/(s|c|dz)ka$/,'$1ki')}if(rel==='partner')sx=p.sex==='M'?'K':p.sex==='K'?'M':'?';
+ const kidF=rel==='child'||rel==='sibling',two=rel==='parent'&&missing(u).length>1;
+ form(T,`<div class="f">${lab?CH('fam',lab,opts,opts.some(o=>o[0]===fam)?fam:opts[0][0]):opts.length?`<input type="hidden" name="fam" value="${E(opts[0][0])}">`:''}${ex.length?CH('src','Kogo dodajesz?',[['new','Nową osobę'],['old','Kogoś, kto już jest w drzewie']],'new'):''}
  <div data-src="old" hidden><label class="l">Osoba<select id="f-old" name="old">${ex.map(x=>`<option value="${E(x.id)}">${E(fn(x))}${life(x)?' ('+E(life(x))+')':''}</option>`).join('')}</select></label></div>
- <div data-src="new" class="f">${I('given','Imię','','h','data-af')}${I('surname','Nazwisko',sn,'h')}${CH('sex','Płeć',SEX,sx)}${DT('bd','Data urodzenia')}${PLC('bp','Miejsce urodzenia')}</div>
- ${opts.length?CH('fam',lab,opts,fam||opts[0][0]):''}${rel==='child'||rel==='sibling'?CH('rel','Pokrewieństwo',[['biologiczne','biologiczne'],['adoptowane','adoptowane'],['przybrane','przybrane']],'biologiczne'):''}
+ <div data-src="new" class="f">${I('given','Imię','','h','data-af')}${I('surname','Nazwisko',sn,'h')}${rel==='parent'&&role==='K'||rel==='partner'?I('maiden','Nazwisko rodowe, jeśli inne'):''}${rel==='parent'&&role!=='?'?`<input type="hidden" name="sex" value="${role}">`:CH('sex','Płeć',SEX,sx)}${DT('bd','Data urodzenia')}${PLC('bp','Miejsce urodzenia')}</div>
+ ${kidF?CH('rel','Pokrewieństwo',[['biologiczne','biologiczne'],['adoptowane','adoptowane'],['przybrane','przybrane']],'biologiczne'):''}
  ${rel==='partner'?CH('kind','Rodzaj związku',[['slub','Małżeństwo'],['zwiazek','Związek partnerski'],['nieznany','Nie wiem']],'slub')+DT('st','Data ślubu lub początku')+PLC('pl','Miejsce'):''}</div>`,v=>{
   if(v.src!=='old'){const er=chk(v);if(er)return er}
-  let n,f;change(()=>{if(v.src==='old')n=P(v.old);else{n=blank(v);db.p[n.id]=n}
-   if(rel==='partner')newF(id,n.id,{kind:v.kind,start:canon(v.st),place:(v.pl||'').trim()});
-   else if(rel==='parent'){if(u){const i=u.partners.findIndex(x=>!P(x));db.f[u.id].partners[i<0?1:i]=n.id}else newF(n.id,null,{kind:'nieznany',children:[{id,rel:'biologiczne'}]})}
-   else{f=v.fam==='new'?(rel==='sibling'?newF(null,null,{kind:'nieznany',children:[{id,rel:'biologiczne'}]}):newF(id,null,{kind:'nieznany'})):db.f[v.fam];f.children.push({id:n.id,rel:v.rel||'biologiczne'})}},()=>'Dodano: '+fn(n))},
-  {again:rel==='child'||rel==='sibling'?()=>{const f=fam||null;addRel(rel,id,f)}:null})}
+  const old=v.src==='old'?v.old:null;
+  if(kidF&&old&&(v.rel||'biologiczne')==='biologiczne'){const g=upF(old),pr=known(g).filter(()=>relIn(g,old)==='biologiczne'),t=v.fam==='new'?(rel==='child'?[id]:[]):v.fam.startsWith('half:')?[v.fam.slice(5)]:known(db.f[v.fam]);if(new Set([...pr,...t]).size>2)return fn(P(old))+' ma już wpisanych rodziców: '+pr.map(x=>fn(P(x))).join(' i ')+'. Zaznacz „adoptowane” lub „przybrane” albo zmień rodziców na karcie tej osoby.'}
+  let n;change(()=>{if(old)n=P(old);else{n=blank(v);db.p[n.id]=n}
+   if(rel==='partner'){const f=v.fam&&v.fam!=='new'?db.f[v.fam]:null,o={kind:v.kind,start:canon(v.st),place:(v.pl||'').trim()};if(f){f.partners=[id,n.id];if(f.kind==='nieznany'||!f.start)Object.assign(f,o)}else newF(id,n.id,o)}
+   else if(rel==='parent'){const x=!u&&fams(n.id).length===1?fams(n.id)[0]:null;if(x)x.children.push({id,rel:'biologiczne'});else if(u){const a=known(u);db.f[u.id].partners=[a[0]||n.id,a[0]?n.id:null]}else newF(n.id,null,{kind:'nieznany',children:[{id,rel:'biologiczne'}]})}
+   else{const f=v.fam==='new'?(rel==='sibling'?newF(null,null,{kind:'nieznany',children:[{id,rel:'biologiczne'}]}):newF(id,null,{kind:'nieznany'})):v.fam.startsWith('half:')?newF(v.fam.slice(5),null,{kind:'nieznany'}):db.f[v.fam];if(!f.children.some(c=>c.id===n.id))f.children.push({id:n.id,rel:v.rel||'biologiczne'})}},()=>'Dodano: '+fn(n))},
+  {again:kidF?()=>addRel(rel,id,fam):two?()=>addRel('parent',id,null,role==='M'?'K':'M'):null,againT:two?(role==='M'?'Zapisz i dodaj mamę':'Zapisz i dodaj tatę'):''});if(rel==='parent')frm.dataset.sx=1}
 function editUnion(uid){const f=db.f[uid];if(!f)return;const[a,b]=f.partners.map(P);const ex=Object.values(db.p).sort((x,y)=>fn(x).localeCompare(fn(y),'pl'));
- form('Związek: '+(a?g1(a):'?')+' i '+(b?g1(b):'?'),`<div class="f">${!a||!b?`<label class="l">Brakujący partner<select id="f-miss" name="miss"><option value="">Nieznany</option>${ex.filter(x=>!f.partners.includes(x.id)&&!f.children.some(c=>c.id===x.id)).map(x=>`<option value="${E(x.id)}">${E(fn(x))}</option>`).join('')}</select></label>`:''}
+ const sel=(n,l,x)=>`<label class="l h">${l}<select id="f-${n}" name="${n}"><option value="">Nieznany</option>${ex.filter(q=>!f.children.some(c=>c.id===q.id)).map(q=>`<option value="${E(q.id)}"${q.id===x?' selected':''}>${E(fn(q))}</option>`).join('')}</select></label>`;
+ form('Związek: '+(a?g1(a):'?')+' i '+(b?g1(b):'?'),`<div class="f">${sel('pa','Partner lub rodzic',a?.id)}${sel('pb','Partner lub rodzic',b?.id)}
  ${CH('kind','Rodzaj',[['slub','Małżeństwo'],['zwiazek','Związek partnerski'],['nieznany','Nie wiem']],f.kind)}${DT('st','Data ślubu lub początku',f.start)}${PLC('pl','Miejsce',f.place)}${DT('ch','Ślub kościelny, jeśli osobno',f.church)}${PLC('chp','Parafia',f.churchPlace)}
  ${CH('ended','Co dalej?',Object.entries(ENDS),f.ended||'')}<div id="endbox"${f.ended&&f.ended!=='smierc'?'':' hidden'}>${DT('en','Data zakończenia',f.end,'')}</div><label class="l">Notatka<textarea id="f-note" name="note">${E(f.note)}</textarea></label>
- ${kids(f).length?`<div class="l">Dzieci w tym związku${kids(f).map((c,i)=>`<select class="inp" id="f-c${i}" name="c:${E(c.id)}" aria-label="${E(fn(P(c.id)))}">${['biologiczne','adoptowane','przybrane'].map(r=>`<option value="${r}"${(c.rel||'biologiczne')===r?' selected':''}>${E(g1(P(c.id)))}: ${r}</option>`).join('')}<option value="">${E(g1(P(c.id)))}: usuń z tego związku</option></select>`).join('')}</div>`:''}</div>`,v=>{change(()=>{const g=db.f[uid];if(v.miss)g.partners[P(g.partners[0])?1:0]=v.miss;Object.assign(g,{kind:v.kind,start:canon(v.st),place:v.pl.trim(),church:canon(v.ch),churchPlace:v.chp.trim(),ended:v.ended,end:v.ended&&v.ended!=='smierc'?canon(v.en):'',note:v.note.trim()});g.children=g.children.filter(c=>v['c:'+c.id]!=='').map(c=>({...c,rel:v['c:'+c.id]||c.rel}))},'Zapisano związek')},{del:'delunion',delT:'Usuń związek'});frm.dataset.u=uid}
+ ${kids(f).length?`<div class="l">Dzieci w tym związku${kids(f).map((c,i)=>`<select class="inp" id="f-c${i}" name="c:${E(c.id)}" aria-label="${E(fn(P(c.id)))}">${['biologiczne','adoptowane','przybrane'].map(r=>`<option value="${r}"${(c.rel||'biologiczne')===r?' selected':''}>${E(g1(P(c.id)))}: ${r}</option>`).join('')}<option value="">${E(g1(P(c.id)))}: usuń z tego związku</option></select>`).join('')}</div>`:''}</div>`,v=>{if(v.pa&&v.pa===v.pb)return'Wybierz dwie różne osoby.';for(const c of f.children){const dn=kin(c.id,false);if([v.pa,v.pb].some(x=>dn.has(x)))return'Ta osoba jest potomkiem: '+fn(P(c.id))+', więc nie może być rodzicem.'}
+  change(()=>{const g=db.f[uid];g.partners=[v.pa||null,v.pb||null];Object.assign(g,{kind:v.kind,start:canon(v.st),place:v.pl.trim(),church:canon(v.ch),churchPlace:v.chp.trim(),ended:v.ended,end:v.ended&&v.ended!=='smierc'?canon(v.en):'',note:v.note.trim()});g.children=g.children.filter(c=>v['c:'+c.id]!=='').map(c=>({...c,rel:v['c:'+c.id]||c.rel}))},'Zapisano związek')},{del:'delunion',delT:'Rozłącz'});frm.dataset.u=uid}
 function editEvent(id,eid){const p=P(id),e=p.events.find(x=>x.id===eid)||{type:'Chrzest'};form((eid?'Wydarzenie: ':'Nowe wydarzenie: ')+g1(p),`<div class="f">${CH('type','Co się wydarzyło?',EV.map(x=>[x,x]),e.type)}${I('title','Własny tytuł, jeśli chcesz',e.title)}${DT('d','Data',e.date)}${PLC('pl','Miejsce',e.place)}<label class="l">Szczegóły<textarea id="f-note" name="note" placeholder="Na przykład rodzice chrzestni albo nazwa parafii">${E(e.note)}</textarea></label></div>`,v=>{change(()=>{const n={id:eid||nid('w'),type:v.type,title:v.title.trim(),date:canon(v.d),place:v.pl.trim(),note:v.note.trim()},a=P(id).events,i=a.findIndex(x=>x.id===eid);i<0?a.push(n):a[i]=n},'Zapisano wydarzenie')},eid?{del:'delevent'}:{});frm.dataset.e=eid||''}
 function editStory(id,sid){const p=P(id),s=p.stories.find(x=>x.id===sid)||{};form((sid?'Ciekawostka: ':'Nowa ciekawostka: ')+g1(p),`<div class="f">${I('title','Tytuł',s.title,'','data-af')}<label class="l">Opowiedz<textarea id="f-text" name="text" style="min-height:220px">${E(s.text)}</textarea></label></div>`,v=>{if(!v.text.trim()&&!v.title.trim())return'Napisz choć jedno zdanie.';change(()=>{const n={id:sid||nid('c'),title:v.title.trim(),text:v.text.trim()},a=P(id).stories,i=a.findIndex(x=>x.id===sid);i<0?a.push(n):a[i]=n},'Zapisano ciekawostkę')},sid?{del:'delstory'}:{});frm.dataset.s=sid||''}
 function openPic(zid){const z=db.z[zid];if(ro){form(z.caption||'Zdjęcie',`<img class="big" style="cursor:default" data-f="${E(z.file)}" alt=""><p class="sub" style="margin-top:12px">${E([fmt(z.date),z.people.map(i=>fn(P(i))).join(', ')].filter(Boolean).join('. '))}</p>`,null,{wide:1});return}
@@ -443,7 +476,11 @@ $('#pic').onchange=async e=>{const fs=[...e.target.files];if(fs.length)await tak
 async function takePics(fs,{id,por}){const sp0=space,ok=[];let bad=0;for(const f of fs){try{const b=await createImageBitmap(f);b.close();ok.push(f)}catch{bad++}}
  if(sp0!==space)return;if(ok.length)change(()=>{for(const f of ok){const ext=(f.name.match(/\.(\w+)$/)?.[1]||'jpg').toLowerCase(),z=nid(f.name.replace(/\.\w+$/,'')),file=z+'.'+ext;media[file]={blob:f};db.z[z]={id:z,file,caption:'',date:'',people:id?[id]:[]};if(id&&(por||!P(id).portrait))P(id).portrait={file,x:50,y:35,z:1}}},ok.length===1?'Dodano zdjęcie':'Dodano zdjęcia: '+ok.length);
  if(bad)toast('Nie udało się otworzyć zdjęć: '+bad+'. Zapisz je jako JPG lub PNG.');else if(por&&ok.length)portrait(id)}
-const DEL={delperson(){const id=ui.sel;dlg.close();change(()=>{delete db.p[id];for(const f of Object.values(db.f)){f.partners=f.partners.map(x=>x===id?null:x);f.children=f.children.filter(c=>c.id!==id);if(f.children.length+f.partners.filter(Boolean).length<2)delete db.f[f.id]}for(const z of Object.values(db.z))z.people=z.people.filter(x=>x!==id);ui.sel=null},'Usunięto osobę')},
+function dup(){const id=ui.sel,p=P(id),bad=new Set([id,...kin(id,true),...kin(id,false),...fams(id).map(f=>other(f,id))]),ex=Object.values(db.p).filter(x=>!bad.has(x.id)).sort((a,b)=>(fn(b).split(' ')[0]===fn(p).split(' ')[0])-(fn(a).split(' ')[0]===fn(p).split(' ')[0])||fn(a).localeCompare(fn(b),'pl'));
+ if(!ex.length){toast('Nie ma innej osoby, z którą można połączyć ten wpis');return}
+ form('Połącz dwa wpisy: '+fn(p),`<div class="f"><label class="l">Drugi wpis tej samej osoby<select id="f-dup" name="dup">${ex.map(x=>`<option value="${E(x.id)}">${E(fn(x))}${life(x)?' ('+E(life(x))+')':''}</option>`).join('')}</select></label><p class="hint" style="margin:0">Zostanie wpis „${E(fn(p))}”. Przejmie związki, dzieci, zdjęcia i historie z drugiego, a puste pola uzupełni jego danymi.</p></div>`,v=>{const q=P(v.dup);change(()=>{const a=db.p[id];for(const k of['maiden','job','note'])a[k]||=q[k];if(a.sex==='?')a.sex=q.sex;for(const k of['birth','death'])for(const z of['date','place'])a[k][z]||=q[k]?.[z]||'';a.dead||=q.dead;a.portrait||=q.portrait;a.events.push(...q.events);a.stories.push(...q.stories);
+  for(const f of Object.values(db.f)){f.partners=f.partners.map(x=>x===q.id?id:x);f.children.forEach(c=>{if(c.id===q.id)c.id=id})}for(const z of Object.values(db.z))z.people=[...new Set(z.people.map(x=>x===q.id?id:x))];delete db.p[q.id];if(ui.focus===q.id)ui.focus=id},'Połączono wpisy: '+fn(p))},{ok:'Połącz'})}
+const DEL={dup,delperson(){const id=ui.sel;dlg.close();change(()=>{delete db.p[id];for(const f of Object.values(db.f)){f.partners=f.partners.map(x=>x===id?null:x);f.children=f.children.filter(c=>c.id!==id);if(f.children.length+f.partners.filter(Boolean).length<2)delete db.f[f.id]}for(const z of Object.values(db.z))z.people=z.people.filter(x=>x!==id);ui.sel=null},'Usunięto osobę')},
 delunion(){const u=frm.dataset.u;dlg.close();change(()=>delete db.f[u],'Usunięto związek')},delevent(){const e=frm.dataset.e;dlg.close();change(()=>P(ui.sel).events=P(ui.sel).events.filter(x=>x.id!==e),'Usunięto wydarzenie')},delstory(){const e=frm.dataset.s;dlg.close();change(()=>P(ui.sel).stories=P(ui.sel).stories.filter(x=>x.id!==e),'Usunięto ciekawostkę')},
 delpic(){const z=frm.dataset.z;dlg.close();change(()=>{for(const p of Object.values(db.p))if(p.portrait?.file===db.z[z].file)delete p.portrait;delete db.z[z]},'Usunięto zdjęcie z kroniki')}};
 
@@ -466,7 +503,7 @@ async function openFolder(h){enter('own');try{localStorage.kronikaTryb='own'}cat
   form('Pusty folder: '+h.name,`<p>Tu powstanie Twoja kronika. Każda osoba, związek i zdjęcie dostaną własny plik.</p><div class="pick" style="margin-top:16px"><button type="button" data-a="startempty">Zacznij od siebie<small>nowe, puste drzewo</small></button>${n?`<button type="button" data-a="startcopy">Zapisz tu otwarte drzewo<small>osoby: ${n}</small></button>`:''}</div>`);return}
  enter('own');use(r);state='ok';prev=null;dirty=false;keepDir();render({fit:1});toast('Wczytano osoby: '+Object.keys(db.p).length);if(r.bad||r.dup)toast(`Pominięte pliki: ${r.bad+r.dup}. Sprawdź podfoldery, mogą to być kopie konfliktowe Dysku Google.`)}
 async function keepDir(){last=root;try{await idb(1,root)}catch{}}
-function use(r){db=r.n;media=r.m;saved=r.s;undo.length=0}
+function use(r){db=r.n;media=r.m;saved=r.s;undo.length=0;const b=snap(),n=tidy(db);if(n){undo.push(b);queueMicrotask(()=>{sync();setTimeout(()=>toast('Połączyłem zdublowane wpisy rodziców i związków: '+n,true),600)})}}
 function sync(){if(space!=='own')return;if(!root){dirty=true;state='mem';status();return}if(state==='wait'||state==='load')return;const D=db,M=media;pend++;state='save';status();busy=busy.then(()=>doSync(D,M)).then(()=>{pend--;if(!pend){state='ok';status()}},e=>{pend--;state='err';status();toast('Nie zapisano: '+(e?.message||e))})}
 async function doSync(D,M){const want=new Map([['kronika.json',{title:D.title,colors:D.colors}]]);for(const[k,dn]of Object.entries(DIRS))for(const o of Object.values(D[k]))want.set(dn+'/'+o.id+'.json',o);
  const split=k=>k.includes('/')?k.split('/'):[null,k];const stamp=today()+'_'+new Date().toTimeString().slice(0,8).replace(/:/g,'');
@@ -527,12 +564,12 @@ addEventListener('popstate',e=>{const h=e.state;if(!h||!h.v)return;if(dlg.open)d
 document.addEventListener('click',e=>{if(moved){moved=false;if(e.target.closest('#tree'))return}
  const t=e.target.closest('button,[data-id]');if(!e.target.closest('.srch'))$('#hits').hidden=true;if(!t||t.disabled)return;const d=t.dataset;if(d.v||d.m||d.foc||d.id)queueMicrotask(mark);
  if(d.sp){if(dlg.open)dlg.close();go(d.sp)}
- else if(d.addp)addRel(d.addp,cur());
+ 
  else if(d.v){ui.view=d.v;if(innerWidth<1000)ui.sel=null;render({fit:d.v==='tree',top:1,anim:false})}
  else if(d.m){ui.mode=d.m;if(d.m==='all'){let r=ui.focus,g=0;while(g++<40){const u=upF(r),a=u?.partners.filter(x=>P(x))||[];if(!a.length)break;r=a.find(x=>P(x).sex==='M')||a[0]}if(roots().some(x=>x.id===r))ui.root=r}render({fit:1})}
- else if(d.a)ACT[d.a]?.();else if(d.foc)near(d.foc);else if(d.add){ui.sel=d.add;render();addRel('parent',d.add)}
+ else if(d.a)ACT[d.a]?.();else if(d.foc)near(d.foc);else if(d.add)addRel('parent',d.add,null,d.role);
  else if(d.u){if(!ro){if(e.target.closest('#tree')&&!ph())ui.sel=db.f[d.u].partners.find(x=>P(x));editUnion(d.u)}}
- else if(d.add2)addRel(d.add2,cur());else if(d.kid)addRel('child',cur(),d.kid);else if(d.ev)editEvent(ui.sel,d.ev);else if(d.story)editStory(ui.sel,d.story);else if(d.z)openPic(d.z);
+ else if(d.add2)addRel(d.add2,cur(),null,d.role);else if(d.kid)addRel('child',cur(),d.kid);else if(d.ev)editEvent(ui.sel,d.ev);else if(d.story)editStory(ui.sel,d.story);else if(d.z)openPic(d.z);
  else if(d.id){const was=!$('#card').hidden;ui.sel=d.id;ACT.nosearch();render();if(ui.view==='tree'&&!was&&innerWidth>1000)fit()}});
 $('#rootsel').onchange=e=>{ui.root=e.target.value;render({fit:1})};
 const norm=s=>s.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
@@ -608,6 +645,6 @@ function demo(){db={title:'Kronika rodziny Zawadzkich',p:{},f:{},z:{}};media={};
  try{history.replaceState({...here(),base:1},'')}catch{}
  document.fonts?.ready.then(()=>fit(false,false));
  const h=self.claude?.hot;h?.snapshot?.(()=>space==='demo'?{db}:{});h?.ready?.(d=>{if(d?.db?.p&&space==='demo'){db=d.db;render()}})})();
-self.__k={get db(){return db},get media(){return media},gedcom,mobile,openFolder,ui,pack,get busy(){return busy},get state(){return state},recheck,go,get space(){return space},get own(){return own()},get dirty(){return dirty}};
+self.__k={tidy,get db(){return db},get media(){return media},gedcom,mobile,openFolder,ui,pack,get busy(){return busy},get state(){return state},recheck,go,get space(){return space},get own(){return own()},get dirty(){return dirty}};
 }
 </script></body></html>
