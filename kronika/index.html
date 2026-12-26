@@ -1,5 +1,8 @@
 <!DOCTYPE html>
 <html lang="pl"><head><meta charset="utf-8">
+<!-- Blokada: przeglądarka nie pozwoli tej stronie połączyć się z żadnym serwerem ani niczego z niego wczytać -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
 <title>Kronika rodzinna</title>
 <meta name="claude:search" content="Rodzinna kronika i drzewo genealogiczne w jednym pliku HTML. Przeglądasz drzewo, karty osób, oś czasu i album, dopisujesz krewnych, związki, wydarzenia i ciekawostki. Portrety w rozetach jak z łowickiej wycinanki na ciemnozielonym tle. Family tree, genealogy app, album rodzinny.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -28,21 +31,23 @@ header h1{font-size:25px;white-space:nowrap;overflow:hidden;text-overflow:ellips
 nav{display:flex;gap:4px;flex:none}
 nav button{padding:10px 14px;border-radius:99px;color:var(--mint);font-weight:600}
 nav button[aria-current=page]{background:#fff;color:var(--pine)}
-.srch{margin-left:auto;position:relative;flex:0 1 250px}
+#sp{margin-left:auto;flex:none}.srch{position:relative;flex:0 1 220px}.ro .srch{margin-left:auto}
 .srch input{width:100%;height:44px;border-radius:99px;border:0;background:var(--pine3);color:#fff;padding:0 18px}
 .srch input::placeholder{color:var(--mint)}
 #hits{position:absolute;top:50px;right:0;width:min(340px,92vw);background:var(--paper);color:var(--ink);border-radius:16px;box-shadow:0 14px 40px #0007;padding:6px;max-height:60vh;overflow:auto}
 #store{flex:none;display:flex;gap:9px;align-items:center;min-height:44px;padding:4px 16px;border-radius:99px;background:var(--rasp);color:#fff;font-weight:600}
 #store.ok{background:var(--pine3)}
 main{flex:1;display:flex;min-height:0;position:relative}
-@media(max-width:1120px){header{gap:12px;padding:10px 14px}header h1{font-size:21px}nav button{padding:10px 11px}.srch{flex-basis:170px}}
-@media(max-width:820px){header{flex-wrap:wrap;row-gap:8px}header h1{flex:1 1 40%;font-size:20px;white-space:normal}.top .row{--s:118px}.srch{order:3;flex:1 0 100%}
+@media(max-width:1300px){header{flex-wrap:wrap;row-gap:8px}header h1{flex:1 1 200px}#sp{order:3;margin:0}.srch{order:4;flex:1 0 200px}#store{order:5}}
+@media(max-width:1120px){header{gap:12px;padding:10px 14px}header h1{font-size:21px}nav button{padding:10px 11px}}
+@media(max-width:820px){header{flex-wrap:wrap;row-gap:8px}header h1{flex:1 1 40%;font-size:20px;white-space:normal}.top .row{--s:118px}#store{order:0}.srch{flex:1 1 90px}#sp button{padding:7px 12px;font-size:15px}.srch input{padding:0 14px}
 nav{position:fixed;left:0;right:0;bottom:0;background:#0a2d26;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));justify-content:space-around;z-index:7}
 main{margin-bottom:58px}}
 </style>
 <header>
 <h1 id="ttl"></h1>
 <nav id="nav" aria-label="Widoki"><button data-v="tree">Drzewo</button><button data-v="people">Osoby</button><button data-v="time">Kronika</button><button data-v="album">Album</button></nav>
+<div class="seg ed" id="sp" role="group" aria-label="Czyje dane"><button data-sp="demo">Przykład</button><button data-sp="own">Moja rodzina</button></div>
 <div class="srch"><input id="q" type="search" placeholder="Szukaj osoby" aria-label="Szukaj osoby" autocomplete="off"><div id="hits" hidden></div></div>
 <button id="store" data-a="data"></button>
 </header>
@@ -78,6 +83,8 @@ main{margin-bottom:58px}}
 #modes select{height:44px;border-radius:99px;border:0;background:var(--pine3);color:#fff;padding:0 14px;max-width:270px}
 .rnd{width:44px;height:44px;border-radius:50%;background:var(--pine3);color:#fff;font-size:22px;line-height:1;display:grid;place-items:center}
 #demo{position:absolute;left:20px;bottom:14px;color:var(--mint);background:var(--pine);border-radius:99px;padding:4px 14px;margin-left:-14px;font-size:14px;max-width:calc(100% - 90px);z-index:2}#demo:empty{display:none}
+#start{position:absolute;inset:0;overflow:auto;display:grid;place-items:center;padding:60px 16px 20px;z-index:4;touch-action:auto;cursor:default;pointer-events:none}
+#start>div{pointer-events:auto;background:var(--paper);color:var(--ink);border-radius:26px;padding:28px;width:min(540px,100%)}#start h2{font-size:32px;margin-bottom:12px}#start .pick{margin-top:20px}
 .page{flex:1;overflow:auto;background:var(--paper);-webkit-overflow-scrolling:touch}
 .wrap{max-width:1180px;margin:0 auto;padding:34px clamp(16px,4vw,44px) 70px}
 .page h2{font-size:clamp(32px,4.4vw,46px);margin-bottom:26px}
@@ -89,6 +96,7 @@ main{margin-bottom:58px}}
 <div class="tools" id="modes"><div class="seg" role="group" aria-label="Zakres drzewa"><button data-m="near">Najbliżsi</button><button data-m="all">Cały ród</button></div><select id="rootsel" aria-label="Od kogo zacząć" hidden></select></div>
 <div class="tools" id="zoom"><button class="rnd" data-a="zin" aria-label="Przybliż">+</button><button class="rnd" data-a="zout" aria-label="Oddal">−</button><button class="rnd" data-a="fit" aria-label="Pokaż całość"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg></button></div>
 <p id="demo"></p>
+<div id="start" hidden></div>
 </section>
 <style>
 .hd{font-size:26px;margin:38px 0 14px;display:flex;align-items:center;gap:12px}.hd i{width:26px;height:26px;border-radius:50%;flex:none}
@@ -189,7 +197,10 @@ const today=()=>{const d=new Date;return d.getFullYear()+'-'+P2(d.getMonth()+1)+
 const lat=n=>n===1?'rok':n%10>1&&n%10<5&&!(n%100>11&&n%100<15)?'lata':'lat';
 
 /* ───── dane ───── */
-let db={title:'',p:{},f:{},z:{}},media={},ro=false;
+const empty=()=>({title:'Moja rodzina',p:{},f:{},z:{}});
+let db=empty(),media={},ro=false;
+/* Dwie osobne przestrzenie: „demo” tylko w pamięci, „own” to dane użytkownika. Zapis do folderu dotyczy wyłącznie „own”. */
+let space='demo';const SP={};
 const DIRS={p:'osoby',f:'rodziny',z:'zdjecia'};
 const slug=s=>s.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40)||'wpis';
 const nid=s=>slug(s)+'-'+Math.random().toString(36).slice(2,6);
@@ -286,7 +297,7 @@ function size(id,s=new Set){if(s.has(id))return s;s.add(id);fams(id).forEach(f=>
 function roots(){const o=[],skip=new Set;Object.keys(db.p).filter(id=>!upF(id)?.partners.some(x=>P(x))&&fams(id).some(f=>f.children.length)).map(id=>({id,n:size(id).size,s:P(id).sex==='M'?1:0})).sort((a,b)=>b.n-a.n||b.s-a.s).forEach(r=>{if(skip.has(r.id))return;o.push(r);fams(r.id).forEach(f=>{const q=other(f,r.id);if(q)skip.add(q)})});return o}
 const apply=()=>$('#world').style.transform=`translate(${ui.x}px,${ui.y}px) scale(${ui.s})`;
 function glide(){const w=$('#world');w.classList.add('glide');clearTimeout(glide.t);glide.t=setTimeout(()=>w.classList.remove('glide'),580)}
-function fit(full,anim=true){const b=$('#tree').getBoundingClientRect();if(!b.width)return;const top=52,bot=ro||state==='demo'?40:8,w=bounds.x1-bounds.x0,h=bounds.y1-bounds.y0;let s=Math.min(b.width/w,(b.height-top-bot)/h,1.05);const small=!full&&s<.5;if(small)s=b.width<600?.62:.55;
+function fit(full,anim=true){const b=$('#tree').getBoundingClientRect();if(!b.width)return;const top=52,bot=ro||space==='demo'?40:8,w=bounds.x1-bounds.x0,h=bounds.y1-bounds.y0;let s=Math.min(b.width/w,(b.height-top-bot)/h,1.05);const small=!full&&s<.5;if(small)s=b.width<600?.62:.55;
  if(anim)glide();ui.s=s;if(small){ui.x=b.width/2;ui.y=ui.mode==='all'?top+90*s:Math.min(b.height*.5,top-bounds.y0*s)}else{ui.x=(b.width-w*s)/2-bounds.x0*s;ui.y=top+(b.height-top-bot-h*s)/2-bounds.y0*s}apply()}
 function zoom(k,cx,cy){const s=Math.min(2.2,Math.max(.12,ui.s*k));k=s/ui.s;ui.x=cx-(cx-ui.x)*k;ui.y=cy-(cy-ui.y)*k;ui.s=s;apply()}
 function ornament(){let g='';const n=16;for(let i=0;i<n;i++)g+=`<g transform="rotate(${360/n*i})">${i%2?`<path d="M0-250C46-310 40-360 0-420C-40-360-46-310 0-250Z"/><path d="M0-440C70-450 92-520 58-590C40-556 18-548 0-600C-18-548-40-556-58-590C-92-520-70-450 0-440Z"/><circle cy="-640" r="17"/>`:`<path d="M0-190C22-260 22-300 0-350C-22-300-22-260 0-190Z"/><circle cy="-384" r="15"/><path d="M0-410C60-440 74-500 34-540C20-506-20-506-34-540C-74-500-60-440 0-410Z"/><path d="M-62-560C-30-600 30-600 62-560C40-640-40-640-62-560Z"/>`}</g>`;
@@ -346,7 +357,11 @@ function drawCard(){const c=$('#card'),p=P(ui.sel),was=c.dataset.p,y=c.scrollTop
 
 /* ───── zmiany, cofanie ───── */
 const undo=[];const snap=()=>JSON.stringify(db);
-function change(fnc,msg){undo.push(snap());if(undo.length>60)undo.shift();fnc();render();toast(typeof msg==='function'?msg():msg,true);sync()}
+function enter(sp){if(sp===space)return;SP[space]={db,media,undo:[...undo],focus:ui.focus,root:ui.root,sel:ui.sel,mode:ui.mode};const o=SP[sp]||{db:empty(),media:{},undo:[],focus:null,root:null,sel:null,mode:'near'};
+ space=sp;db=o.db;media=o.media;undo.splice(0,undo.length,...o.undo);for(const k of['focus','root','sel','mode'])ui[k]=o[k];els.forEach(e=>e.remove());els.clear();$('#toast').hidden=true;$('#q').value='';$('#hits').hidden=true}
+async function go(sp){if(ro)return;enter(sp);try{localStorage.kronikaTryb=sp}catch{}if(innerWidth<1000)ui.sel=null;if(sp==='own'&&!Object.keys(db.p).length)ui.view='tree';render({fit:1,top:1,anim:false});
+ if(sp==='own'){if(root)await recheck();else if(last&&state==='none')try{if(await last.queryPermission?.({mode:'readwrite'})==='granted'&&space==='own')await openFolder(last)}catch{}}}
+function change(fnc,msg){undo.push(snap());if(undo.length>60)undo.shift();fnc();render();toast((typeof msg==='function'?msg():msg)+(space==='demo'?' (tylko w przykładzie)':''),true);sync()}
 function back(){const s=undo.pop();if(!s)return;db=JSON.parse(s);render();toast('Cofnięto zmianę');sync()}
 function toast(t,u){const b=$('#toast');b.firstElementChild.textContent=t;b.lastElementChild.hidden=!u;b.style.paddingRight=u?'':'20px';b.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>b.hidden=true,u?7000:4500)}
 
@@ -403,15 +418,15 @@ function portrait(id){const t=P(id).portrait;if(!t||!media[t.file])return pickPi
  frm.oninput=()=>{const i=$('#pv img');if(!i)return;const x=$('#f-x').value,y=$('#f-y').value;i.style.objectPosition=i.style.transformOrigin=`${x}% ${y}%`;i.style.transform=`scale(${$('#f-z').value})`}}
 let picFor=null;function pickPics(id,por){picFor={id,por};$('#pic').value='';$('#pic').multiple=!por;$('#pic').click()}
 $('#pic').onchange=async e=>{const fs=[...e.target.files];if(fs.length)await takePics(fs,picFor||{})};
-async function takePics(fs,{id,por}){const ok=[];let bad=0;for(const f of fs){try{const b=await createImageBitmap(f);b.close();ok.push(f)}catch{bad++}}
- if(ok.length)change(()=>{for(const f of ok){const ext=(f.name.match(/\.(\w+)$/)?.[1]||'jpg').toLowerCase(),z=nid(f.name.replace(/\.\w+$/,'')),file=z+'.'+ext;media[file]={blob:f};db.z[z]={id:z,file,caption:'',date:'',people:id?[id]:[]};if(id&&(por||!P(id).portrait))P(id).portrait={file,x:50,y:35,z:1}}},ok.length===1?'Dodano zdjęcie':'Dodano zdjęcia: '+ok.length);
+async function takePics(fs,{id,por}){const sp0=space,ok=[];let bad=0;for(const f of fs){try{const b=await createImageBitmap(f);b.close();ok.push(f)}catch{bad++}}
+ if(sp0!==space)return;if(ok.length)change(()=>{for(const f of ok){const ext=(f.name.match(/\.(\w+)$/)?.[1]||'jpg').toLowerCase(),z=nid(f.name.replace(/\.\w+$/,'')),file=z+'.'+ext;media[file]={blob:f};db.z[z]={id:z,file,caption:'',date:'',people:id?[id]:[]};if(id&&(por||!P(id).portrait))P(id).portrait={file,x:50,y:35,z:1}}},ok.length===1?'Dodano zdjęcie':'Dodano zdjęcia: '+ok.length);
  if(bad)toast('Nie udało się otworzyć zdjęć: '+bad+'. Zapisz je jako JPG lub PNG.');else if(por&&ok.length)portrait(id)}
 const DEL={delperson(){const id=ui.sel;dlg.close();change(()=>{delete db.p[id];for(const f of Object.values(db.f)){f.partners=f.partners.map(x=>x===id?null:x);f.children=f.children.filter(c=>c.id!==id);if(f.children.length+f.partners.filter(Boolean).length<2)delete db.f[f.id]}for(const z of Object.values(db.z))z.people=z.people.filter(x=>x!==id);ui.sel=null},'Usunięto osobę')},
 delunion(){const u=frm.dataset.u;dlg.close();change(()=>delete db.f[u],'Usunięto związek')},delevent(){const e=frm.dataset.e;dlg.close();change(()=>P(ui.sel).events=P(ui.sel).events.filter(x=>x.id!==e),'Usunięto wydarzenie')},delstory(){const e=frm.dataset.s;dlg.close();change(()=>P(ui.sel).stories=P(ui.sel).stories.filter(x=>x.id!==e),'Usunięto ciekawostkę')},
 delpic(){const z=frm.dataset.z;dlg.close();change(()=>{for(const p of Object.values(db.p))if(p.portrait?.file===db.z[z].file)delete p.portrait;delete db.z[z]},'Usunięto zdjęcie z kroniki')}};
 
 /* ───── folder na dysku ───── */
-let root=null,saved=new Map,busy=Promise.resolve(),state='demo',pend=0;
+let root=null,saved=new Map,busy=Promise.resolve(),state='none',pend=0,prev=null,dirty=false;
 const idb=(m,v)=>new Promise((ok,no)=>{try{const r=indexedDB.open('kronika',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onerror=()=>no(r.error);r.onsuccess=()=>{const s=r.result.transaction('k',m?'readwrite':'readonly').objectStore('k'),q=m?s.put(v,'dir'):s.get('dir');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}}catch(e){no(e)}});
 const sub=n=>root.getDirectoryHandle(n,{create:true});
 async function put(d,name,data){const h=await d.getFileHandle(name,{create:true}),w=await h.createWritable();await w.write(data);await w.close();return(await h.getFile()).lastModified}
@@ -422,35 +437,43 @@ async function readFolder(){const n={title:'Kronika rodzinna',p:{},f:{},z:{}},m=
    try{const f=await h.getFile(),t=await f.text(),o=JSON.parse(t);if(!o.id)throw 0;if(h.name!==o.id+'.json'){dup++;return}
     if(k==='p'){o.events||=[];o.stories||=[];o.given||='';o.surname||=''}if(k==='f'){o.children||=[];o.partners||=[null,null]}if(k==='z')o.people||=[];n[k][o.id]=o;s.set(dn+'/'+h.name,{t,mod:f.lastModified})}catch{bad++}}))}
  return{n,m,s,bad,dup}}
-async function openFolder(h){root=h;state='load';status();const r=await readFolder();
- try{await idb(1,h)}catch{}
- if(!Object.keys(r.n.p).length&&!r.bad){saved=r.s;const demo=db;form('Pusty folder: '+h.name,`<p>Tu powstanie kronika. Każda osoba, związek i zdjęcie dostaną własny plik.</p><div class="pick" style="margin-top:16px"><button type="button" data-a="startempty">Zacznij od siebie<small>nowe, puste drzewo</small></button><button type="button" data-a="startdemo">Skopiuj to, co widać<small>${Object.keys(demo.p).length} osób z otwartego drzewa</small></button></div>`);state='wait';status();return}
- use(r);state='ok';render({fit:1});toast('Wczytano osoby: '+Object.keys(db.p).length);if(r.bad||r.dup)toast(`Pominięte pliki: ${r.bad+r.dup}. Sprawdź podfolder „osoby”, mogą to być kopie konfliktowe Dysku Google.`)}
-function use(r){db=r.n;media=r.m;saved=r.s;undo.length=0;ro=false}
-function sync(){if(!root||state==='wait'||state==='demo')return;pend++;state='save';status();busy=busy.then(doSync).then(()=>{pend--;if(!pend){state='ok';status()}},e=>{pend--;state='err';status();toast('Nie zapisano: '+(e?.message||e))})}
-async function doSync(){const want=new Map([['kronika.json',{title:db.title,colors:db.colors}]]);for(const[k,dn]of Object.entries(DIRS))for(const o of Object.values(db[k]))want.set(dn+'/'+o.id+'.json',o);
+const own=()=>space==='own'?db:SP.own?.db||empty();
+async function openFolder(h){enter('own');try{localStorage.kronikaTryb='own'}catch{}await busy;prev={root,saved,state};root=h;state='load';status();let r;
+ try{r=await readFolder()}catch(e){({root,saved,state}=prev);render();throw e}
+ if(!Object.keys(r.n.p).length&&!r.bad){saved=r.s;const n=Object.keys(own().p).length;state='wait';if(space==='own')render();
+  form('Pusty folder: '+h.name,`<p>Tu powstanie Twoja kronika. Każda osoba, związek i zdjęcie dostaną własny plik.</p><div class="pick" style="margin-top:16px"><button type="button" data-a="startempty">Zacznij od siebie<small>nowe, puste drzewo</small></button>${n?`<button type="button" data-a="startcopy">Zapisz tu otwarte drzewo<small>osoby: ${n}</small></button>`:''}</div>`);return}
+ enter('own');use(r);state='ok';prev=null;dirty=false;keepDir();render({fit:1});toast('Wczytano osoby: '+Object.keys(db.p).length);if(r.bad||r.dup)toast(`Pominięte pliki: ${r.bad+r.dup}. Sprawdź podfoldery, mogą to być kopie konfliktowe Dysku Google.`)}
+async function keepDir(){last=root;try{await idb(1,root)}catch{}}
+function use(r){db=r.n;media=r.m;saved=r.s;undo.length=0}
+function sync(){if(space!=='own')return;if(!root){dirty=true;state='mem';status();return}if(state==='wait'||state==='load')return;const D=db,M=media;pend++;state='save';status();busy=busy.then(()=>doSync(D,M)).then(()=>{pend--;if(!pend){state='ok';status()}},e=>{pend--;state='err';status();toast('Nie zapisano: '+(e?.message||e))})}
+async function doSync(D,M){const want=new Map([['kronika.json',{title:D.title,colors:D.colors}]]);for(const[k,dn]of Object.entries(DIRS))for(const o of Object.values(D[k]))want.set(dn+'/'+o.id+'.json',o);
  const split=k=>k.includes('/')?k.split('/'):[null,k];const stamp=today()+'_'+new Date().toTimeString().slice(0,8).replace(/:/g,'');
  const keep=async(n,t)=>put(await sub('kopie'),stamp+'_'+n,t);
- const files=await sub('zdjecia');for(const z of Object.values(db.z)){const m=media[z.file];if(m&&m.blob&&!m.h){await put(files,z.file,m.blob);m.h=await files.getFileHandle(z.file)}}
+ const files=await sub('zdjecia');for(const z of Object.values(D.z)){const m=M[z.file];if(m&&m.blob&&!m.h){await put(files,z.file,m.blob);m.h=await files.getFileHandle(z.file)}}
  for(const[k,o]of want){const t=JSON.stringify(o,null,2),s=saved.get(k);if(s?.t===t)continue;const[dn,n]=split(k),d=dn?await sub(dn):root;
   try{const f=await(await d.getFileHandle(n)).getFile();if(!s||f.lastModified!==s.mod){const x=await f.text();if(x!==s?.t&&x!==t)await keep(n,x)}}catch(e){if(e.name!=='NotFoundError')throw e}
   saved.set(k,{t,mod:await put(d,n,t)})}
  for(const[k,s]of[...saved])if(!want.has(k)){const[dn,n]=split(k);await keep(n,s.t);const d=dn?await sub(dn):root;try{await d.removeEntry(n)}catch{}saved.delete(k)}}
-async function recheck(){if(!root||state!=='ok'||dlg.open)return;try{const r=await readFolder();if(state!=='ok'||dlg.open||r.bad)return;if(r.s.size!==saved.size||[...r.s].some(([k,v])=>saved.get(k)?.t!==v.t)){use(r);render();toast('Wczytano zmiany z folderu')}}catch{state='err';status()}}
+async function recheck(){if(space!=='own'||!root||state!=='ok'||dlg.open)return;try{const r=await readFolder();if(space!=='own'||state!=='ok'||dlg.open||r.bad)return;if(r.s.size!==saved.size||[...r.s].some(([k,v])=>saved.get(k)?.t!==v.t)){use(r);render();toast('Wczytano zmiany z folderu')}}catch{state='err';status()}}
 addEventListener('focus',recheck);
-addEventListener('beforeunload',e=>{if(pend)e.preventDefault()});
-function status(){const b=$('#store');b.className=state==='ok'||state==='save'||ro?'ok':'';b.hidden=ro;b.textContent=({ok:'Zapisano w folderze',save:'Zapisuję…',load:'Wczytuję…',err:'Błąd zapisu',wait:'Wybierz początek'})[state]||'Dane i folder';
- $('#demo').textContent=ro?'Podgląd do czytania, stan na '+fmt(roDate):state==='demo'?innerWidth<820?'Zmyślona rodzina na próbę':'Rodzina, portrety i historie są zmyślone. Zmiany znikną po zamknięciu strony.':''}
+addEventListener('beforeunload',e=>{if(pend||dirty)e.preventDefault()});
+function status(){const b=$('#store'),d=space==='demo';b.className=d||state==='ok'||state==='save'?'ok':'';b.hidden=ro;b.textContent=d?'Dane':({none:'Otwórz folder',ok:'Zapisano w folderze',save:'Zapisuję…',load:'Wczytuję…',err:'Błąd zapisu',wait:'Wybierz początek',mem:'Brak folderu'})[state];
+ $$('#sp button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.sp===space));
+ $('#demo').textContent=ro?'Podgląd do czytania, stan na '+fmt(roDate):d?innerWidth<820?'Zmyślona rodzina do prób':'Zmyślona rodzina do prób. Zmiany znikną po zamknięciu strony.':'';
+ const st=$('#start'),off=EMB||!has;st.hidden=d||ro||!!Object.keys(db.p).length||state==='load';
+ st.innerHTML=st.hidden?'':`<div><h2>Moja rodzina</h2>${root&&state!=='wait'?'<p>Folder jest gotowy. Dodaj pierwszą osobę, a resztę dopiszesz od niej.</p><div class="pick"><button data-a="firstp">Dodaj pierwszą osobę<small>najlepiej siebie</small></button></div>':`<p>${EMB?'W podglądzie na claude.ai nie da się otworzyć folderu. Otwórz stronę z GitHuba albo pobrany plik w Chrome lub Edge na komputerze.':has?'Wskaż folder na swoim dysku. Wpisy i zdjęcia zostają w nim, strona niczego nie wysyła.':'Ta przeglądarka nie potrafi zapisywać w folderze. Na komputerze użyj Chrome lub Edge, a tutaj możesz obejrzeć kopię.'}</p><div class="pick">${last?`<button data-a="resume"${off?' disabled':''}>${E('Wróć do: '+last.name)}<small>ostatnio używany folder</small></button>`:''}<button data-a="folder"${off?' disabled':''}>Otwórz folder<small>pusty albo z kroniką</small></button><button data-a="restore">Wczytaj kopię<small>plik .json, tylko na tę chwilę</small></button></div>`}</div>`}
 let roDate='';
 async function askFolder(){if(!has||EMB)return;try{const h=await showDirectoryPicker({id:'kronika',mode:'readwrite'});dlg.close();await openFolder(h)}catch(e){if(e.name!=='AbortError')toast('Nie udało się otworzyć folderu: '+e.message)}}
 let last=null;
-function dataMenu(){const off=EMB||!has;form('Dane i folder',`<div class="f">${I('title','Nazwa kroniki',db.title)}</div><p class="hint" style="margin:14px 0 10px;font-size:15px">${root?'Folder: '+E(root.name)+'. Każda zmiana zapisuje się od razu.':EMB?'To podgląd na claude.ai. Folder i pobieranie zadziałają, gdy otworzysz plik kronika-rodzinna.html na komputerze w Chrome lub Edge.':has?'Wybierz folder na dysku, na przykład w zsynchronizowanym Dysku Google. Tam będą zapisywane wszystkie wpisy i zdjęcia.':'Ta przeglądarka nie potrafi zapisywać w folderze. Otwórz plik w Chrome lub Edge.'}</p><div class="pick">${[last&&!root?['resume','Wróć do: '+last.name,'ostatnio używany folder',off]:null,['folder',root?'Zmień folder':'Otwórz folder','pusty albo z kroniką',off],['backup','Pobierz kopię','wszystko w jednym pliku',EMB],['restore','Wczytaj kopię','plik .json pobrany wcześniej'],['ged','Eksport GEDCOM','do Gramps i innych programów',EMB],['mob','Podgląd na telefon','jeden plik HTML do czytania',EMB]].filter(Boolean).map(([a,t,s,d])=>`<button type="button" data-a="${a}"${d?' disabled':''}>${E(t)}<small>${s}</small></button>`).join('')}</div>`,v=>{if(v.title.trim()!==db.title)change(()=>db.title=v.title.trim()||'Kronika rodzinna','Zmieniono nazwę')},{ok:'Zapisz nazwę'})}
+function dataMenu(){const off=EMB||!has,d=space==='demo',any=Object.keys(db.p).length;if(!d&&!any&&!root){askFolder();return}
+ form(d?'Dane przykładu':'Moje dane',`<div class="f">${I('title','Nazwa kroniki',db.title)}</div><p class="hint" style="margin:14px 0 10px;font-size:15px">${d?'Przykład istnieje tylko w pamięci tej karty i nigdy nie trafia do Twojego folderu. Możesz w nim zmieniać i usuwać wszystko.':root?'Folder: '+E(root.name)+'. Każda zmiana zapisuje się od razu.':'Te dane nie są zapisane w folderze i znikną po zamknięciu strony. Otwórz folder albo pobierz kopię.'}</p><div class="pick">${[d?['resetdemo','Przywróć przykład','cofa wszystkie próby']:null,!d&&last&&!root?['resume','Wróć do: '+last.name,'ostatnio używany folder',off]:null,d?null:['folder',root?'Zmień folder':'Otwórz folder','pusty albo z kroniką',off],['backup','Pobierz kopię','wszystko w jednym pliku',EMB],d?null:['restore','Wczytaj kopię','plik .json pobrany wcześniej'],['ged','Eksport GEDCOM','do Gramps i innych programów',EMB],['mob','Podgląd na telefon','jeden plik HTML do czytania',EMB]].filter(Boolean).map(([a,t,s,x])=>`<button type="button" data-a="${a}"${x?' disabled':''}>${E(t)}<small>${s}</small></button>`).join('')}</div>`,v=>{if(v.title.trim()!==db.title)change(()=>db.title=v.title.trim()||'Moja rodzina','Zmieniono nazwę')},{ok:'Zapisz nazwę'})}
 function dl(n,b){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2e4)}
 const b64=b=>new Promise((ok,no)=>{const r=new FileReader;r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsDataURL(b)});
 async function shrink(b,max){if(b.type==='image/svg+xml')return b;const i=await createImageBitmap(b),k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);return new Promise(r=>c.toBlob(r,'image/jpeg',.82))}
-async function pack(max){const m={},use=new Set([...Object.values(db.z).map(z=>z.file),...Object.values(db.p).map(p=>p.portrait?.file)]);for(const f of use){const x=media[f];if(!x)continue;const b=x.blob||await x.h.getFile();m[f]=await b64(max?await shrink(b,max):b)}return{format:'kronika-rodzinna-1',date:today(),focus:ui.focus,db,media:m}}
+async function pack(max){const D=JSON.parse(snap()),M=media,fc=ui.focus,m={},use=new Set([...Object.values(D.z).map(z=>z.file),...Object.values(D.p).map(p=>p.portrait?.file)]);for(const f of use){const x=M[f];if(!x)continue;const b=x.blob||await x.h.getFile();m[f]=await b64(max?await shrink(b,max):b)}return{format:'kronika-rodzinna-1',date:today(),focus:fc,db:D,media:m}}
 async function unpack(o){if(!o?.db?.p)throw Error('To nie jest kopia kroniki');const m={};for(const[k,u]of Object.entries(o.media||{}))if(/^data:image\//.test(u))m[k]={blob:await(async()=>{const[h,d]=u.split(','),t=h.slice(5).split(';')[0];return new Blob([h.includes('base64')?Uint8Array.from(atob(d),c=>c.charCodeAt(0)):decodeURIComponent(d)],{type:t})})()};return{n:o.db,m}}
-$('#bak').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const r=await unpack(JSON.parse(await f.text()));dlg.close();media={...media,...r.m};change(()=>{db=r.n;ui.focus=ui.sel=ui.root=null},'Wczytano kopię: '+Object.keys(r.n.p).length+' osób');fit()}catch(x){toast('Nie wczytano kopii: '+x.message)}};
+$('#bak').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const r=await unpack(JSON.parse(await f.text()));dlg.close();enter('own');const c=Object.keys(db.p).length,put=()=>{media={...media,...r.m};change(()=>{db=r.n;ui.focus=ui.sel=ui.root=null},'Wczytano osoby z kopii: '+Object.keys(r.n.p).length);if(!root)dirty=false;fit()};
+ if(c)form('Zastąpić swoje drzewo?',`<p>Masz teraz otwarte osoby: ${c}. Kopia zastąpi je w całości${root?', także w folderze. Poprzednie wersje wpisów trafią do podfolderu „kopie”':''}. Możesz to cofnąć przyciskiem „Cofnij”.</p>`,()=>put(),{ok:'Zastąp kopią'});else put()}catch(x){toast('Nie wczytano kopii: '+x.message)}};
 function gedcom(){const o=['0 HEAD','1 SOUR KRONIKA','2 NAME Kronika rodzinna','1 GEDC','2 VERS 5.5.1','2 FORM LINEAGE-LINKED','1 CHAR UTF-8','1 SUBM @S1@'];const pi={},fi={};Object.keys(db.p).forEach((k,i)=>pi[k]=`@I${i+1}@`);Object.keys(db.f).forEach((k,i)=>fi[k]=`@F${i+1}@`);
  const GM=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'],gd=s=>{const x=pd(s);return x?({'~':'ABT ','<':'BEF ','>':'AFT '}[x.q]||'')+(x.d?x.d+' ':'')+(x.m?GM[x.m-1]+' ':'')+x.y:s?'('+s+')':''};
  const L=(n,t,v)=>{const ls=String(v).split('\n');ls.forEach((s,i)=>{const c=s.match(/[\s\S]{1,180}/gu)||[''];c.forEach((q,j)=>o.push(i||j?`${n+1} ${j?'CONC':'CONT'} ${q}`:`${n} ${t} ${q}`))})};
@@ -466,16 +489,17 @@ function gedcom(){const o=['0 HEAD','1 SOUR KRONIKA','2 NAME Kronika rodzinna','
 async function mobile(){const j=JSON.stringify({...await pack(900),ro:1}).replace(/</g,'\\u003c');return SRC.replace(/(<script id="dane" type="application\/json">)[\s\S]*?(<\/script>)/,(m,a,b)=>a+j+b)}
 
 /* ───── zdarzenia ───── */
-const near=id=>{try{localStorage.kronikaSrodek=id}catch{}ui.view='tree';ui.mode='near';ui.focus=id;if(innerWidth<1000)ui.sel=null;render({fit:1})};
+const near=id=>{if(space==='own')try{localStorage.kronikaSrodek=id}catch{}ui.view='tree';ui.mode='near';ui.focus=id;if(innerWidth<1000)ui.sel=null;render({fit:1})};
 const ACT={data:dataMenu,closedlg:()=>dlg.close(),closecard(){ui.sel=null;render({fit:0})},undo:back,add:()=>addMenu(ui.sel),edit:()=>editPerson(ui.sel),event:()=>editEvent(ui.sel),story:()=>editStory(ui.sel),portrait:()=>portrait(ui.sel),newportrait:()=>pickPics(ui.sel,true),addpic:()=>pickPics(null),addpic1(){if(dlg.open)dlg.close();pickPics(ui.sel)},
  zin(){const b=$('#tree').getBoundingClientRect();glide();zoom(1.3,b.width/2,b.height/2)},zout(){const b=$('#tree').getBoundingClientRect();glide();zoom(1/1.3,b.width/2,b.height/2)},fit:()=>fit(true),
- folder:askFolder,async resume(){try{if(await last.requestPermission({mode:'readwrite'})==='granted'){dlg.close();await openFolder(last)}}catch(e){toast('Nie udało się wrócić do folderu: '+e.message)}},
- startempty(){db={title:'Kronika rodzinna',p:{},f:{},z:{}};media={};undo.length=0;ui.focus=ui.sel=ui.root=null;ui.view='tree';state='ok';render({fit:1});first()},startdemo(){dlg.close();for(const m of Object.values(media))delete m.h;state='ok';sync();render()},
+ folder:askFolder,firstp:first,resetdemo(){dlg.close();const old=undo.length;demo();undo.length=0;Object.assign(ui,{focus:'andrzej',root:null,mode:'near',view:'tree',sel:innerWidth>1000?'andrzej':null});render({fit:1});toast('Przywrócono przykład')},async resume(){try{if(await last.requestPermission({mode:'readwrite'})==='granted'){dlg.close();await openFolder(last)}}catch(e){toast('Nie udało się wrócić do folderu: '+e.message)}},
+ startempty(){if(state!=='wait')return;enter('own');db=empty();media={};undo.length=0;ui.focus=ui.sel=ui.root=null;ui.view='tree';state='ok';prev=null;dirty=false;keepDir();render({fit:1});first()},startcopy(){if(state!=='wait')return;for(const m of Object.values(media))if(m.blob)delete m.h;state='ok';prev=null;dirty=false;dlg.close();keepDir();sync();render()},
  async backup(){dl('kronika-kopia-'+today()+'.json',new Blob([JSON.stringify(await pack())],{type:'application/json'}))},restore:()=>$('#bak').click(),ged(){dl('kronika-'+today()+'.ged',new Blob([gedcom()],{type:'text/plain'}))},async mob(){dl('kronika-na-telefon.html',new Blob([await mobile()],{type:'text/html'}))},...DEL};
 let moved=false;
 document.addEventListener('click',e=>{if(moved){moved=false;if(e.target.closest('#tree'))return}
  const t=e.target.closest('button,[data-id]');if(!e.target.closest('.srch'))$('#hits').hidden=true;if(!t||t.disabled)return;const d=t.dataset;
- if(d.v){ui.view=d.v;if(innerWidth<1000)ui.sel=null;render({fit:d.v==='tree',top:1,anim:false})}
+ if(d.sp)go(d.sp);
+ else if(d.v){ui.view=d.v;if(innerWidth<1000)ui.sel=null;render({fit:d.v==='tree',top:1,anim:false})}
  else if(d.m){ui.mode=d.m;if(d.m==='all'){let r=ui.focus,g=0;while(g++<40){const u=upF(r),a=u?.partners.filter(x=>P(x))||[];if(!a.length)break;r=a.find(x=>P(x).sex==='M')||a[0]}if(roots().some(x=>x.id===r))ui.root=r}render({fit:1})}
  else if(d.a)ACT[d.a]?.();else if(d.foc)near(d.foc);else if(d.add){ui.sel=d.add;render();addRel('parent',d.add)}
  else if(d.u){if(!ro){if(e.target.closest('#tree'))ui.sel=db.f[d.u].partners.find(x=>P(x));editUnion(d.u)}}
@@ -486,7 +510,7 @@ const norm=s=>s.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[\u03
 $('#q').addEventListener('input',e=>{const w=norm(e.target.value.trim()).split(/\s+/),h=$('#hits');if(!w[0]){h.hidden=true;return}const r=Object.values(db.p).filter(p=>{const t=norm([p.given,p.surname,p.maiden].join(' '));return w.every(x=>t.includes(x))}).slice(0,8);h.innerHTML=r.map(p=>who(p)).join('')||'<p style="padding:12px">Nikt taki nie jest zapisany.</p>';h.hidden=false;hydrate()});
 $('#q').addEventListener('keydown',e=>{if(e.key==='Enter')$('#hits .who')?.click()});
 addEventListener('keydown',e=>{const inF=/INPUT|TEXTAREA|SELECT/.test(e.target.tagName);if(e.key==='Escape'&&!dlg.open){$('#hits').hidden=true;if(ui.sel){ui.sel=null;render()}}if(!inF&&(e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();back()}if(!inF&&e.key==='/'&&!dlg.open){e.preventDefault();$('#q').focus()}});
-dlg.addEventListener('close',()=>{frm.oninput=null;if(state==='wait'){root=null;state='demo';status()}});
+dlg.addEventListener('close',()=>{frm.oninput=null;if(state==='wait'){({root,saved,state}=prev);prev=null;render()}});
 dlg.addEventListener('click',e=>{if(e.target===dlg&&!frm.querySelector('input,textarea'))dlg.close()});
 {const T=$('#tree'),pt=new Map;let sx,sy,dd;
 T.addEventListener('pointerdown',e=>{if(e.target.closest('.tools'))return;if(!pt.size)moved=false;pt.set(e.pointerId,[e.clientX,e.clientY]);sx=e.clientX;sy=e.clientY;dd=0;$('#world').classList.remove('glide')});
@@ -560,11 +584,13 @@ function demo(){db={title:'Kronika rodziny Zawadzkich',p:{},f:{},z:{}};media={};
 /* ───── start ───── */
 ornament();
 (async()=>{const raw=$('#dane').textContent.trim();
- if(raw){const o=JSON.parse(raw),r=await unpack(o);db=r.n;media=r.m;ro=!!o.ro;roDate=o.date;ui.focus=o.focus;render({fit:1,anim:false});return}
- demo();ui.focus='andrzej';ui.sel=innerWidth>1000?'andrzej':null;render({fit:1,anim:false});
+ if(raw){const o=JSON.parse(raw),r=await unpack(o);space='own';db=r.n;media=r.m;ro=!!o.ro;roDate=o.date;ui.focus=o.focus;render({fit:1,anim:false});return}
+ demo();ui.focus='andrzej';ui.sel=innerWidth>1000?'andrzej':null;let mode='demo';
+ if(has&&!EMB)try{last=await idb()||null}catch{}
+ try{mode=localStorage.kronikaTryb||(last?'own':'demo')}catch{}
+ if(mode==='own')await go('own');else render({fit:1,anim:false});
  document.fonts?.ready.then(()=>fit(false,false));
- if(has&&!EMB)try{last=await idb();if(last&&await last.queryPermission?.({mode:'readwrite'})==='granted')await openFolder(last)}catch{}
- const h=self.claude?.hot;h?.snapshot?.(()=>({db,ui:{...ui}}));h?.ready?.(d=>{if(d?.db?.p){db=d.db;Object.assign(ui,d.ui);render()}})})();
-self.__k={get db(){return db},get media(){return media},gedcom,mobile,openFolder,ui,pack,get busy(){return busy},get state(){return state},recheck};
+ const h=self.claude?.hot;h?.snapshot?.(()=>space==='demo'?{db}:{});h?.ready?.(d=>{if(d?.db?.p&&space==='demo'){db=d.db;render()}})})();
+self.__k={get db(){return db},get media(){return media},gedcom,mobile,openFolder,ui,pack,get busy(){return busy},get state(){return state},recheck,go,get space(){return space},get own(){return own()},get dirty(){return dirty}};
 }
 </script></body></html>
