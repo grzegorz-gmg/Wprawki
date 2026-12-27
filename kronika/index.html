@@ -403,12 +403,19 @@ const EV=['Chrzest','Pierwsza komunia','Bierzmowanie','Szkoła','Studia','Praca'
 const verb=(p,k,m)=>p.sex==='K'?k:p.sex==='M'?m:m+'/'+k.slice(-1);
 /* zajęcia z dokumentów: rok, zajęcie, miejsce i źródło; pole „job” zostaje krótkim opisem na karcie */
 const works=p=>(p.jobs||[]).slice().sort((a,b)=>key(a.date)-key(b.date)),jobT=p=>p.job||[...new Set(works(p).map(j=>j.what))].join(', ');
+/* śmierć małżonka lub dziecka trafia na oś życia tylko wtedy, gdy ta osoba mogła jej dożyć */
+const after=(a,b)=>{for(const k of['y','m','d']){if(!a[k]||!b[k])return false;if(a[k]!==b[k])return a[k]>b[k]}return false};
+const lived=(p,s)=>{const d=pd(s),e=pd(p.death?.date),b=pd(p.birth?.date);return!!d&&(!p.dead||(e?!after(d,e):!b||d.y-b.y<=80))};
+function losses(p){const o=[],seen=new Set,add=(q,w)=>{if(q?.dead&&!seen.has(q.id)&&lived(p,q.death?.date)){seen.add(q.id);o.push({d:q.death.date,t:'Śmierć '+w+': '+fn(q),pl:q.death.place,kid:q.id})}};
+ const us=fams(p.id);[...us].sort((a,b)=>!!a.ended-!!b.ended).forEach(f=>{const q=P(other(f,p.id)),x=/rozwod|rozstanie/.test(f.ended),i=q?.sex==='K'?1:q?.sex==='M'?0:2,s=f.kind==='slub';add(q,(x?['byłego ','byłej ',s?'byłego ':'byłej '][i]:'')+(s?['męża','żony','małżonka']:['partnera','partnerki','osoby partnerskiej'])[i])});
+ us.forEach(f=>kids(f).forEach(c=>{const q=P(c.id);add(q,q.sex==='K'?'córki':q.sex==='M'?'syna':'dziecka')}));return o}
 function evOf(p,all){const o=[];if(p.birth?.date||p.birth?.place)o.push({d:p.birth.date,t:'Narodziny',pl:p.birth.place,edit:'person'});
  p.events.forEach(e=>o.push({d:e.date,t:e.title||e.type,pl:e.place,n:e.note,ev:e.id}));
  fams(p.id).forEach(f=>{const q=P(other(f,p.id));if(f.start)o.push({d:f.start,t:(f.kind==='slub'?'Ślub: ':'Związek: ')+(all?g1(p)+' i ':'')+(q?fn(q):'nieznana osoba'),pl:f.place,n:f.note,u:f.id});
   if(f.church)o.push({d:f.church,t:'Ślub kościelny'+(all?': '+g1(p)+' i '+(q?fn(q):''):''),pl:f.churchPlace,u:f.id});
   if(f.ended&&f.ended!=='smierc'&&f.end)o.push({d:f.end,t:(f.ended==='rozwod'?'Rozwód':'Rozstanie')+(all?': '+g1(p)+' i '+(q?g1(q):''):q?' z: '+fn(q):''),u:f.id});
   if(!all)kids(f).forEach(c=>P(c.id).birth?.date&&o.push({d:P(c.id).birth.date,t:'Na świat przychodzi '+P(c.id).given,kid:c.id}))});
+ if(!all)o.push(...losses(p));
  if(p.dead&&(p.death?.date||p.death?.place))o.push({d:p.death.date,t:'Śmierć',pl:p.death.place,edit:'person'});
  return o.sort((a,b)=>key(a.d)-key(b.d))}
 const evMeta=e=>[e.d&&fmt(e.d),e.pl].filter(Boolean).join(', ');
@@ -749,6 +756,6 @@ function demo(){db={title:'Kronika rodziny Zawadzkich',imiona:1,p:{},f:{},z:{}};
  try{history.replaceState({...here(),base:1},'')}catch{}
  document.fonts?.ready.then(()=>fit(false,false));
  const h=self.claude?.hot;h?.snapshot?.(()=>space==='demo'?{db}:{});h?.ready?.(d=>{if(d?.db?.p&&space==='demo'){db=d.db;render()}})})();
-self.__k={get gap(){return gap},get V(){return V},tidy,splitNames,get db(){return db},get media(){return media},gedcom,mobile,openFolder,ui,pack,get busy(){return busy},get state(){return state},recheck,go,get space(){return space},get own(){return own()},get dirty(){return dirty}};
+self.__k={evOf,get gap(){return gap},get V(){return V},tidy,splitNames,get db(){return db},get media(){return media},gedcom,mobile,openFolder,ui,pack,get busy(){return busy},get state(){return state},recheck,go,get space(){return space},get own(){return own()},get dirty(){return dirty}};
 }
 </script></body></html>
