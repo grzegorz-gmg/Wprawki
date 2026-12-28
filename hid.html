@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Test HID</title>
+<style>:root{color-scheme:light dark;--bg:#e4ebf1;--ink:#10263f;--card:#fff;--lamp:#ffc83d}@media(prefers-color-scheme:dark){:root{--bg:#10263f;--ink:#e6eef6;--card:#0a1a2d}}
+body{margin:0 auto;max-width:620px;padding:24px 16px 48px;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,sans-serif}h1{font-size:26px;margin:0 0 8px}button{font:600 17px system-ui,sans-serif;min-height:52px;border:0;border-radius:10px;padding:8px 14px;background:var(--lamp);color:#241a00;cursor:pointer}button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+#send{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}#pick{width:100%}pre{background:var(--card);border-radius:10px;padding:12px;min-height:120px;white-space:pre-wrap;font-size:14px;margin:0}</style></head><body>
+<h1>Test HID</h1><p>Ta strona wysyła do telefonu takie same sygnały, jakie powinien wysyłać Teams. Jeśli telefon je pokaże, połączenie działa.</p>
+<button id="pick">Wybierz telefon (Panel LED test)</button><div id="send"><button data-s="0" disabled>Brak rozmowy</button><button data-s="1" disabled>Bez kamery</button><button data-s="2" disabled>Z kamerą</button></div><pre id="log" aria-live="polite"></pre>
+<script>
+const $=i=>document.getElementById(i),log=t=>$('log').textContent+=new Date().toLocaleTimeString('pl')+'  '+t+'\n';let ds=[];
+const has=(d,id)=>d.collections.some(c=>c.outputReports.some(r=>r.reportId===id));
+async function use(l){ds=l.filter(d=>has(d,2)||has(d,4));if(!ds.length)return log('To urządzenie nie ma naszych kanałów. Uruchom aplikację w telefonie i sparuj go ponownie.');
+  for(const d of ds){if(!d.opened)await d.open();log('Otwarte: '+d.productName+' (kanały: '+[has(d,2)&&'rozmowa',has(d,4)&&'kamera'].filter(Boolean).join(', ')+')');d.oninputreport=e=>log('Z telefonu, raport '+e.reportId+': '+[...new Uint8Array(e.data.buffer,e.data.byteOffset,e.data.byteLength)])}
+  document.querySelectorAll('#send button').forEach(b=>b.disabled=false)}
+$('pick').onclick=async()=>{try{const l=await navigator.hid.requestDevice({filters:[{usagePage:0x0B},{usagePage:0xFFA1}]});if(!l.length)return log('Nic nie wybrano. Jeśli lista jest pusta, komputer nie widzi telefonu jako urządzenia HID.');await use(l)}catch(e){log('Błąd: '+e.message)}};
+$('send').onclick=async e=>{const s=e.target.dataset.s;if(s==null)return;for(const d of ds)for(const[id,v]of[[2,s>0?1:0],[4,+s]])if(has(d,id))try{await d.sendReport(id,Uint8Array.of(v));log('Wysłano: raport '+id+' = '+v)}catch(x){log('Raport '+id+' nie poszedł: '+x.message)}};
+if(!navigator.hid){$('pick').disabled=true;log('Ta przeglądarka nie obsługuje HID. Otwórz stronę w Chrome albo Edge na komputerze.')}
+</script></body></html>
