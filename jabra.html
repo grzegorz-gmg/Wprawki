@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nasłuch Jabra</title>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nasłuch urządzeń</title>
 <style>:root{color-scheme:light dark;--bg:#e4ebf1;--ink:#10263f;--card:#fff;--lamp:#ffc83d;--line:#b9c6d2}@media(prefers-color-scheme:dark){:root{--bg:#10263f;--ink:#e6eef6;--card:#0a1a2d;--line:#2c4763}}
 body{margin:0 auto;max-width:680px;padding:24px 16px 48px;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,sans-serif}h1{font-size:26px;margin:0 0 8px}h2{font-size:18px;margin:22px 0 8px}button{font:600 16px system-ui,sans-serif;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card);color:var(--ink);cursor:pointer}button.main{background:var(--lamp);color:#241a00;border:0}button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-#pick{width:100%;margin-top:6px}#now{border-radius:12px;padding:16px;margin:16px 0 0;background:var(--card);font-weight:700;font-size:22px;text-align:center}#now[data-s="1"]{background:#ff8a1f;color:#241a00}#marks{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+#pick,#all{width:100%;margin-top:8px}#now{border-radius:12px;padding:16px;margin:16px 0 0;background:var(--card);font-weight:700;font-size:22px;text-align:center}#now[data-s="1"]{background:#ff8a1f;color:#241a00}#marks{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
 pre{background:var(--card);border-radius:10px;padding:12px;min-height:160px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;margin:0}#head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:22px}#head h2{margin:0}</style></head><body>
-<h1>Nasłuch Jabra</h1><p>Strona tylko słucha, co zestaw odpowiada komputerowi. Niczego do niego nie wysyła, nie używa mikrofonu i nie zapisuje dźwięku.</p>
-<button id="pick" class="main">Wybierz zestaw Jabra</button><p id="now" aria-live="polite">Nie wybrano zestawu</p>
+<h1>Nasłuch Jabry i kamery</h1><p>Strona tylko słucha, co urządzenie zgłasza komputerowi. Niczego do niego nie wysyła i nie włącza mikrofonu ani kamery.</p>
+<button id="pick" class="main">Wybierz zestaw Jabra</button><button id="all">Pokaż wszystkie urządzenia (szukaj kamery)</button><p id="now" aria-live="polite">Nie wybrano zestawu</p>
 <h2>Zaznacz, co właśnie robisz w Teams</h2><div id="marks"><button>Dołączam</button><button>Wyciszam mikrofon</button><button>Włączam mikrofon</button><button>Włączam kamerę</button><button>Wyłączam kamerę</button><button>Rozłączam się</button></div>
 <div id="head"><h2>Dziennik</h2><button id="copy">Kopiuj dziennik</button></div><pre id="log"></pre>
 <script>
@@ -19,15 +19,16 @@ const seen=new Set(),last=new Map();let hook=null,busy=null;
 function show(){const s=hook||busy?1:0;$('now').dataset.s=s;$('now').textContent=hook==null&&busy==null?'Słucham. Zestaw jeszcze nic nie zgłosił.':s?'Zestaw: trwa rozmowa':'Zestaw: brak rozmowy'}
 function flat(cs){return cs.flatMap(c=>[c,...flat(c.children||[])])}
 async function use(list){for(const d of list){if(seen.has(d))continue;seen.add(d);const cs=flat(d.collections),reps=new Map();for(const c of cs)for(const r of c.inputReports||[])if(!reps.has(r.reportId)||(r.items||[]).length>(reps.get(r.reportId).items||[]).length)reps.set(r.reportId,r);
-  log(`Zestaw: ${d.productName} (${hex(d.vendorId,4)}:${hex(d.productId,4)})`);log('  kanały: '+d.collections.map(c=>hex(c.usagePage,4)+':'+hex(c.usage)).join(', '));for(const[id,r]of reps)log(`  raport ${id}: `+(r.items||[]).filter(i=>!i.isConstant).flatMap(i=>i.isRange?[nm(i.usageMinimum)+'…'+nm(i.usageMaximum)]:(i.usages||[]).map(nm)).slice(0,12).join(', '));
+  log(`Urządzenie: ${d.productName||'bez nazwy'} (${hex(d.vendorId,4)}:${hex(d.productId,4)})`);log('  kanały: '+d.collections.map(c=>hex(c.usagePage,4)+':'+hex(c.usage)).join(', '));for(const[id,r]of reps)log(`  raport ${id}: `+(r.items||[]).filter(i=>!i.isConstant).flatMap(i=>i.isRange?[nm(i.usageMinimum)+'…'+nm(i.usageMaximum)]:(i.usages||[]).map(nm)).slice(0,12).join(', '));
   d.addEventListener('inputreport',e=>{const f=reps.has(e.reportId)?decode(reps.get(e.reportId),e.data):[],raw=[...new Uint8Array(e.data.buffer,e.data.byteOffset,e.data.byteLength)].map(x=>hex(x)).join(' '),key=d.productId+'/'+cs[0]?.usagePage+'/'+e.reportId;
     for(const[u,v]of f){if(u===0x0b0020)hook=!!v;if(u===0x0b0097)busy=!!v}const std=f.filter(([u])=>(u>>>16)<0xff00),prev=last.get(key)||'';last.set(key,raw);
     if(d.productId===0x0420&&e.reportId===3){const b=e.data.getUint8(0);hook=!!(b&1);busy=!!(b&2);log('► '+(b&3?'ROZMOWA':'BRAK ROZMOWY')+(b&16?', przycisk wyciszenia':'')+(b&32?', przycisk rozłączenia':'')+`   [nr 3: ${raw}]`);return show()}
-    log('► '+(std.length?std.map(([u,v])=>nm(u)+'='+v).join(', '):'własny sygnał Jabry')+`   [nr ${e.reportId}: ${raw}]`+(prev===raw?' (bez zmian)':''));show()});
+    log('► '+(std.length?std.map(([u,v])=>nm(u)+'='+v).join(', '):'własny sygnał urządzenia')+`   [nr ${e.reportId}: ${raw}]`+(prev===raw?' (bez zmian)':''));if(cs.some(c=>c.usagePage===0x0b))show()});
   try{if(!d.opened)await d.open()}catch(e){log('Nie udało się otworzyć: '+e.message)}}
-  if(list.length){log('Słucham');show()}}
+  if(list.length){log('Słucham');if(list.some(d=>d.collections.some(c=>c.usagePage===0x0b)))show()}}
 $('pick').onclick=async()=>{try{const l=await navigator.hid.requestDevice({filters:[{vendorId:0x0b0e},{usagePage:0x0b}]});if(!l.length)return log('Nic nie wybrano. Pusta lista oznacza, że zestaw jest podłączony wprost przez Bluetooth. Potrzebny jest kabel USB albo adapter Jabra Link.');await use(l)}catch(e){log('Błąd: '+e.message)}};
+$('all').onclick=async()=>{try{const l=await navigator.hid.requestDevice({filters:[]});if(!l.length)return log('Nic nie wybrano. Jeśli na liście nie było kamery, nie ma ona kanału, którego strona może słuchać.');await use(l)}catch(e){log('Błąd: '+e.message)}};
 $('marks').onclick=e=>{if(e.target.tagName==='BUTTON')log('———— JA: '+e.target.textContent)};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(lines.join('\n'));$('copy').textContent='Skopiowano'}catch{getSelection().selectAllChildren($('log'));$('copy').textContent='Zaznaczono, skopiuj ręcznie'}setTimeout(()=>$('copy').textContent='Kopiuj dziennik',2500)};
-if(!navigator.hid){$('pick').disabled=true;log('Ta przeglądarka nie obsługuje HID. Otwórz stronę w Chrome albo Edge na komputerze.')}else{navigator.hid.getDevices().then(l=>use(l.filter(d=>d.vendorId===0x0b0e)));navigator.hid.addEventListener('disconnect',e=>{seen.delete(e.device);log('Odłączono: '+e.device.productName)});navigator.hid.addEventListener('connect',e=>{if(e.device.vendorId===0x0b0e)use([e.device])})}
+if(!navigator.hid){$('pick').disabled=$('all').disabled=true;log('Ta przeglądarka nie obsługuje HID. Otwórz stronę w Chrome albo Edge na komputerze.')}else{navigator.hid.getDevices().then(l=>use(l.filter(d=>d.vendorId===0x0b0e)));navigator.hid.addEventListener('disconnect',e=>{seen.delete(e.device);log('Odłączono: '+e.device.productName)});navigator.hid.addEventListener('connect',e=>{if(e.device.vendorId===0x0b0e)use([e.device])})}
 </script></body></html>
