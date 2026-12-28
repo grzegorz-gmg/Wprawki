@@ -189,6 +189,7 @@ nav [aria-selected=true]{background:var(--night);color:var(--pale)}nav [aria-sel
   <div id="wtimef" style="margin-top:10px" hidden><input type="time" id="wtime" aria-label="Godzina końca"></div><small>O tej godzinie status sam się nie zmieni, żeby nikt nie wszedł, gdy spotkanie się przedłuży.</small></div>
  <div class="f"><small>Panel sam trzyma status, więc po wysłaniu możesz zamknąć stronę.</small></div>
  <div class="f" id="flbox" hidden><span>Statusy pod ręką</span><small>Małe okno z czterema przyciskami zostaje na wierzchu, także nad Teams. Najpierw połącz panel przyciskiem u góry strony, a tę kartę zostaw otwartą.</small><button id="flgo" class="main wide" style="margin-top:12px">Otwórz małe okno</button></div>
+ <div class="f" id="jbbox" hidden><span>Telko i luzik same, z Jabry</span><small>Gdy w Teams zaczyna się rozmowa przez zestaw Jabra, panel pokaże telko, a po jej końcu luzik. On air włączasz w małym oknie.</small><button id="jbgo" class="main wide" style="margin-top:12px"></button><p id="jbnow" aria-live="polite" style="font-weight:700;margin:12px 0 0"></p></div>
  <div class="f" id="tmphone"><span>Status prosto z Teams</span><small>Otwórz tę stronę w Chrome albo Edge na komputerze. Znajdziesz tam małe okno ze statusami, zawsze na wierzchu, i opcję, dzięki której status zmienia się sam.</small></div>
  <div class="f" id="tmdesk" hidden><details><summary>Status prosto z Teams</summary>
   <div class="seg" id="tmkind" hidden><button data-v="cmd">Wiersz polecenia</button><button data-v="win">PowerShell</button></div>
@@ -317,7 +318,7 @@ const FONT={"S":{"!":"5e","\"":"0e000e","#":"147f147f14","$":"042a7f2a10","%":"1
 let nap=null,flNap=null;const W=64,H=16,N=W*H,$=i=>document.getElementById(i),sleep=ms=>nap&&document.hidden?nap(ms):new Promise(r=>setTimeout(r,ms));
 
 /* ---------- stan zapamiętany w telefonie ---------- */
-const S={tab:'text',txt:'Wesołych Świąt!',tcol:'rainbow',move:'scroll',size:'L',speed:6,tool:'pen',zoom:32,pan:0,dcol:'#ff2020',fit:'crop',pos:50,cont:110,dith:true,cstyle:6,h24:true,bri:60,rot:null,tsec:120,players:2,snd:true,auto:false,kcol:'#ffd400',kmode:'scroll',kauto:true,own:[],lang:'pl',audd:'',rate:2000,chunk:509,lat:1,guard:true,more:false,wish:'Szczęśliwego Nowego Roku!',wp:{n:'Warszawa',la:52.23,lo:21.01},wx:['date','feel','rain','air','tom'],wsec:5,wclk:true,wd:null,st:'chill',wdur:0,wtime:'15:00',hw:'Wesołych Świąt!\nZdrowia i spokoju!\nDużo radości!\nSpełnienia marzeń!',hn:'',hx:['tree','town','ride','fire','gift','santa','man','star','sing','play'],hm:'live',hcap:90000,hv:0,hf:'',vst:'bars',tmk:'cmd',vauto:true,vsrc:'mic',vtit:false,vtst:'two',vcut:'1',vtx:'rgb',vbar:1,art:null};
+const S={tab:'text',txt:'Wesołych Świąt!',tcol:'rainbow',move:'scroll',size:'L',speed:6,tool:'pen',zoom:32,pan:0,dcol:'#ff2020',fit:'crop',pos:50,cont:110,dith:true,cstyle:6,h24:true,bri:60,rot:null,tsec:120,players:2,snd:true,auto:false,kcol:'#ffd400',kmode:'scroll',kauto:true,own:[],lang:'pl',audd:'',rate:2000,chunk:509,lat:1,guard:true,more:false,wish:'Szczęśliwego Nowego Roku!',wp:{n:'Warszawa',la:52.23,lo:21.01},wx:['date','feel','rain','air','tom'],wsec:5,wclk:true,wd:null,st:'chill',wdur:0,wtime:'15:00',hw:'Wesołych Świąt!\nZdrowia i spokoju!\nDużo radości!\nSpełnienia marzeń!',hn:'',hx:['tree','town','ride','fire','gift','santa','man','star','sing','play'],hm:'live',hcap:90000,hv:0,hf:'',vst:'bars',tmk:'cmd',jb:false,vauto:true,vsrc:'mic',vtit:false,vtst:'two',vcut:'1',vtx:'rgb',vbar:1,art:null};
 try{Object.assign(S,JSON.parse(localStorage.getItem('panel-led')||'{}'))}catch{}
 let saveT;const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('panel-led',JSON.stringify(S))}catch{}},300)};
 let art=Uint32Array.from({length:N},(_,i)=>S.art?.[i]|0);
@@ -1453,7 +1454,7 @@ function tmRead(txt,mod,now=Date.now()){const m=/^(none|call|air)\b\s*(\d+)?/.ex
   if(TM.cand!==TM.state&&now-TM.since>=(TM.state===''?0:TM.cand==='none'?5000:1500)){TM.state=TM.cand;TM.done=false;TM.retry=0;log('Teams: '+TMS[TM.state][1])}
   tmUI();tmGo(now)}
 async function tmGo(now){if(!TM.on||TM.done||TM.go||busy||now<TM.retry||!dev&&!live())return;TM.go=true;const s=TM.state;S.st=TMS[s][0];save();wkUI();const ok=await wkSend(true);TM.go=false;if(ok&&TM.state===s)TM.done=true;else if(!ok)TM.retry=Date.now()+10000;tmUI()}
-async function tmStart(){try{let h=TM.h;if(h){if(await h.queryPermission({mode:'read'})!=='granted'&&await h.requestPermission({mode:'read'})!=='granted')return say('Bez zgody na odczyt pliku status nie będzie się zmieniał sam.')}
+async function tmStart(){if(JB.on)jbStop(true);try{let h=TM.h;if(h){if(await h.queryPermission({mode:'read'})!=='granted'&&await h.requestPermission({mode:'read'})!=='granted')return say('Bez zgody na odczyt pliku status nie będzie się zmieniał sam.')}
     else{[h]=await showOpenFilePicker({id:'teams',startIn:'downloads',types:[{description:'panel-teams.txt',accept:{'text/plain':['.txt']}}]});if(!/^panel-teams.*\.txt$/i.test(h.name))return say('To nie ten plik. Wskaż panel-teams.txt w folderze Pobrane.');TM.h=h;tmDb('readwrite',s=>s.put(h,'teams')).catch(()=>{})}
     TM.w?.terminate();const w=TM.w=new Worker(URL.createObjectURL(new Blob([TMW],{type:'text/javascript'})));w.onmessage=({data:d})=>{if(d.nap){TM.naps.get(d.nap)?.();TM.naps.delete(d.nap)}else if(TM.on){if(d.err){TM.err=d.err;tmUI()}else tmRead(d.txt,d.mod)}};
     let n=0;nap=ms=>new Promise(ok=>{TM.naps.set(++n,ok);w.postMessage({nap:n,ms})});Object.assign(TM,{on:true,cand:'',state:'',done:true,err:'',stale:false,go:false});w.postMessage({h});say(live()?'Status zmienia się sam':'Teraz połącz panel przyciskiem u góry');tmUI()}
@@ -1480,6 +1481,24 @@ async function flOpen(){if(FL){FL.close();return}
   w.addEventListener('pagehide',()=>{FL=null;o.disconnect();flNap=null;if(nap===mine)nap=null;q.terminate();for(const f of flNaps.values())f();flNaps.clear();$('flgo').textContent='Otwórz małe okno'});$('flgo').textContent='Zamknij małe okno';flUI()}
 $('flbox').hidden=!DESK||!('documentPictureInPicture'in window);
 $('flgo').onclick=()=>flOpen().catch(e=>{log('Małe okno: '+e.message);say('Nie udało się otworzyć małego okna.')});
+
+/* ---------- początek i koniec rozmowy z zestawu Jabra (WebHID, tylko odczyt) ---------- */
+/* raport nr 3, pierwszy bajt: bit 0 słuchawka podniesiona, bit 1 linia zajęta, bit 4 wyciszenie, bit 5 rozłącz (Speak 510, sprawdzone na dzienniku) */
+const JBM={0x0420:{id:3,mask:3}},JB={on:false,dev:null,raw:null,state:null,since:0,want:null,done:true,retry:0,go:false,stop:null,name:''};
+function makeNap(tick){const w=new Worker(URL.createObjectURL(new Blob([`onmessage=({data:d})=>setTimeout(()=>postMessage({nap:d.nap}),d.ms);setInterval(()=>postMessage({tick:1}),500)`],{type:'text/javascript'}))),m=new Map();let n=0;w.onmessage=({data})=>{if(data.tick)return tick();m.get(data.nap)?.();m.delete(data.nap)};const f=ms=>new Promise(ok=>{m.set(++n,ok);w.postMessage({nap:n,ms})});return{f,stop(){w.terminate();if(nap===f)nap=flNap;for(const g of m.values())g();m.clear()}}}
+function jbReport(id,b,now=Date.now()){const k=JBM[JB.dev?.productId];if(!k||id!==k.id||!b.length)return;const c=!!(b[0]&k.mask);if(c!==JB.raw){JB.raw=c;JB.since=now}jbTick(now)}
+/* początek od razu, koniec po 2,5 s: przy wznawianiu zestaw na moment odkłada słuchawkę */
+function jbTick(now=Date.now()){if(!JB.on)return;if(JB.raw!=null&&JB.raw!==JB.state&&now-JB.since>=(JB.raw?600:2500)){JB.state=JB.raw;JB.want=JB.state?'call':'chill';JB.done=false;JB.retry=0;log('Jabra: '+(JB.state?'początek rozmowy':'koniec rozmowy'));jbUI()}
+  if(!JB.done&&!JB.go&&!busy&&now>=JB.retry&&(dev||live())){const w=JB.want;JB.go=true;S.st=w;save();wkUI();if(S.tab==='work')build();wkSend(true).then(ok=>{JB.go=false;if(ok&&JB.want===w)JB.done=true;else if(!ok)JB.retry=Date.now()+10000;jbUI()})}}
+async function jbUse(d){if(JB.dev===d&&JB.on)return true;if(!JBM[d.productId]){JB.name=d.productName;log(`Jabra: nieznany model ${d.productName} (${d.productId.toString(16)})`);say('Tego modelu Jabry jeszcze nie znam.');return false}
+  if(!d.opened)await d.open();if(TM.on)tmStop();JB.dev=d;JB.name=d.productName;d.oninputreport=e=>jbReport(e.reportId,new Uint8Array(e.data.buffer,e.data.byteOffset,e.data.byteLength));
+  Object.assign(JB,{on:true,raw:null,state:null,want:null,done:true,go:false});if(!JB.stop){const q=makeNap(()=>jbTick());JB.stop=q.stop;nap||=q.f}log('Jabra: słucham '+d.productName);jbUI();return true}
+async function jbStart(){try{const l=(await navigator.hid.requestDevice({filters:[{vendorId:0x0b0e}]})).filter(d=>JBM[d.productId]||d.collections.some(c=>c.usagePage===0x0b));if(!l.length)return say('Nie wybrano Jabry. Podłącz ją kablem USB.');if(await jbUse(l[0])){S.jb=true;save();say('Słucham Jabry')}}catch(e){log('Jabra: '+e.message);say('Nie udało się otworzyć Jabry.')}}
+function jbStop(forget){if(JB.dev){JB.dev.oninputreport=null;JB.dev.close?.().catch?.(()=>{})}JB.stop?.();Object.assign(JB,{on:false,dev:null,stop:null,raw:null,state:null,done:true});if(forget){S.jb=false;save()}jbUI()}
+function jbUI(){if(!DESK)return;$('jbgo').textContent=JB.on?'Przestań słuchać Jabry':'Wybierz zestaw Jabra';$('jbgo').className=JB.on?'wide':'main wide';
+  $('jbnow').textContent=!JB.on?S.jb?'Jabra jest odłączona. Po podłączeniu wróci sama.':'':JB.state==null?'Słucham Jabry. Status zmieni się przy następnej rozmowie.':(JB.state?'Jabra: trwa rozmowa. ':'Jabra: brak rozmowy. ')+(JB.done?'':dev||live()?'Zmieniam panel…':'Połącz panel przyciskiem u góry.')}
+$('jbbox').hidden=!DESK||!navigator.hid;
+if(DESK&&navigator.hid){$('jbgo').onclick=()=>JB.on?jbStop(true):jbStart();const again=l=>{const d=l.find(d=>d.vendorId===0x0b0e&&JBM[d.productId]);if(d&&S.jb&&!JB.on)jbUse(d).catch(e=>log('Jabra: '+e.message))};navigator.hid.getDevices().then(again);navigator.hid.addEventListener('connect',e=>again([e.device]));navigator.hid.addEventListener('disconnect',e=>{if(e.device===JB.dev){log('Jabra: odłączona');jbStop()}});jbUI()}
 
 const TABS=['text','draw','pic','clock','wx','work','time','song','viz','xm','ny'];
 function tab(t){S.tab=t;save();for(const k of TABS){$('p-'+k).hidden=k!==t;$('t-'+k).setAttribute('aria-selected',k===t);$('t-'+k).tabIndex=k===t?0:-1}if(t==='wx'){wxUI();wxLoad()}if(t==='work')wkUI();if(t==='xm')hxUI();if(t==='viz')vzUI();build();drawEdit()}
@@ -1522,7 +1541,7 @@ const bv=()=>$('briv').textContent=S.bri+'%';let bt;bv();slide('bri','bri',()=>{
 $('copy').onclick=async()=>{const t=navigator.userAgent+'\n'+logs.join('\n');try{await navigator.clipboard.writeText(t);$('copy').textContent='Skopiowano'}catch{$('copy').textContent='Zaznacz tekst poniżej i skopiuj'}setTimeout(()=>$('copy').textContent='Kopiuj dziennik',2500)};
 const warn=!navigator.bluetooth?'Ta przeglądarka nie łączy stron z Bluetooth. Użyj Chrome na Androidzie.':self!==top?'W tym oknie Bluetooth nie działa. Otwórz stronę bezpośrednio w Chrome.':'';
 if(warn){$('warn').hidden=false;$('warn').firstElementChild.textContent=warn}
-self.__test={gif:()=>gif(show),show:()=>show,K,beatNow,find,timed,songFrames,S,NY,nyClock,timeFrame,WX,WK,TM,tmRead,FL:()=>FL,HX,VZ,VIZ,newEar,hearStep,demoStep,vzRun,cardOf,cardDraw,tagsOf,tidy,setFiles:l=>{vFiles=l;vNo=0},pngOf,barPack,AU:()=>AU,SCENE,card,hxBlock,span,guests,size:f=>gif(quant(f)).length,wkFrames,wkTime,wxPages,wxFrames,sunTimes,skyIcon,wxStop};
+self.__test={gif:()=>gif(show),show:()=>show,K,beatNow,find,timed,songFrames,S,NY,nyClock,timeFrame,WX,WK,TM,JB,jbReport,tmRead,FL:()=>FL,HX,VZ,VIZ,newEar,hearStep,demoStep,vzRun,cardOf,cardDraw,tagsOf,tidy,setFiles:l=>{vFiles=l;vNo=0},pngOf,barPack,AU:()=>AU,SCENE,card,hxBlock,span,guests,size:f=>gif(quant(f)).length,wkFrames,wkTime,wxPages,wxFrames,sunTimes,skyIcon,wxStop};
 spf();fit();zoom();tab(TABS.includes(S.tab)?S.tab:'text');requestAnimationFrame(tick);
 }
 </script>

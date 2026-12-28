@@ -22,6 +22,7 @@ async function use(list){for(const d of list){if(seen.has(d))continue;seen.add(d
   log(`Zestaw: ${d.productName} (${hex(d.vendorId,4)}:${hex(d.productId,4)})`);log('  kanały: '+d.collections.map(c=>hex(c.usagePage,4)+':'+hex(c.usage)).join(', '));for(const[id,r]of reps)log(`  raport ${id}: `+(r.items||[]).filter(i=>!i.isConstant).flatMap(i=>i.isRange?[nm(i.usageMinimum)+'…'+nm(i.usageMaximum)]:(i.usages||[]).map(nm)).slice(0,12).join(', '));
   d.addEventListener('inputreport',e=>{const f=reps.has(e.reportId)?decode(reps.get(e.reportId),e.data):[],raw=[...new Uint8Array(e.data.buffer,e.data.byteOffset,e.data.byteLength)].map(x=>hex(x)).join(' '),key=d.productId+'/'+cs[0]?.usagePage+'/'+e.reportId;
     for(const[u,v]of f){if(u===0x0b0020)hook=!!v;if(u===0x0b0097)busy=!!v}const std=f.filter(([u])=>(u>>>16)<0xff00),prev=last.get(key)||'';last.set(key,raw);
+    if(d.productId===0x0420&&e.reportId===3){const b=e.data.getUint8(0);hook=!!(b&1);busy=!!(b&2);log('► '+(b&3?'ROZMOWA':'BRAK ROZMOWY')+(b&16?', przycisk wyciszenia':'')+(b&32?', przycisk rozłączenia':'')+`   [nr 3: ${raw}]`);return show()}
     log('► '+(std.length?std.map(([u,v])=>nm(u)+'='+v).join(', '):'własny sygnał Jabry')+`   [nr ${e.reportId}: ${raw}]`+(prev===raw?' (bez zmian)':''));show()});
   try{if(!d.opened)await d.open()}catch(e){log('Nie udało się otworzyć: '+e.message)}}
   if(list.length){log('Słucham');show()}}
