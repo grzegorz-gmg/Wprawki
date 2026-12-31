@@ -283,12 +283,12 @@ nav [aria-selected=true]{background:var(--night);color:var(--pale)}nav [aria-sel
 
 <section id="p-ny" role="tabpanel" aria-labelledby="t-ny">
  <div class="f"><span>Do północy w Nowy Rok</span><output id="nyleft"></output></div>
- <div class="f togs"><button id="nyx">Scenki na zmianę z zegarem</button></div>
+ <div class="f togs"><button id="nyx">Scenki i godzina na zmianę z odliczaniem</button></div>
  <div class="f"><label for="nyw">Napisy między odliczaniem, każdy w osobnej linii</label><textarea id="nyw" rows="4" maxlength="800"></textarea></div>
  <div class="f"><label for="wish">Życzenia po północy</label><input id="wish" maxlength="60" autocomplete="off"></div>
  <div class="f" id="nyact"><button id="nytest">Próba: północ za chwilę</button><button id="nyfire">Same fajerwerki</button></div>
  <div class="f togs"><button id="nysnd">Dźwięk w telefonie</button></div>
- <div class="f"><small>Uruchom odliczanie w sylwestrowy wieczór i zostaw tę stronę otwartą, z telefonem przy ładowarce. Czas bierze z zegara telefonu. Na 3 minuty przed północą scenki znikają i zostaje samo odliczanie.</small></div>
+ <div class="f"><small>Uruchom odliczanie w sylwestrowy wieczór i zostaw tę stronę otwartą, z telefonem przy ładowarce. Czas bierze z zegara telefonu. Na 3 minuty przed północą scenki i godzina znikają i zostaje samo odliczanie.</small></div>
 </section>
 
 <style>
@@ -1195,9 +1195,14 @@ const nyScene=()=>NYSC[nyPull('sc',()=>Object.keys(NYSC))][1](),nyCard=()=>{cons
 /* napis z rokiem i iskierkami: tani zapas na wypadek opóźnienia */
 const nyIdle=ms=>{const l=bigText(nyY()),x=(W-l.length)>>1,st=Array.from({length:12},()=>[rnd(1)<.5?rnd(9):55+rnd(9),rnd(H),rnd(5)|0,one(SKY)]);return reel(Math.ceil(ms/800),800,(f,i)=>{for(const[a,b,q,c]of st)if((i+q)%3)xdot(f,a,b,c);put(f,l,x,i%2?0xffe000:0xffffff)})};
 const QUIET=180000,SPARE=75000; // ostatnie 3 minuty bez scenek; zapas zegara na końcu zestawu
-/* zestaw: zegar, scenka, zegar, życzenie, zegar + zapas; start = ms do północy w chwili startu, tick = łączny czas zegara */
-function nyMix(start,A,tick){const out=[];let rem=start;const clk=ms=>{if(rem<1000)return;const s=nySegment(rem,Math.min(ms,rem-500),null);out.push(...s);rem-=span(s)},scene=fr=>{if(rem-span(fr)<QUIET)return;out.push(...fr);rem-=span(fr)};
-  clk(tick*.3);scene(A[0]);clk(tick*.4);scene(A[1]);clk(tick*.3);const main=start-rem;clk(SPARE);return{frames:out,main}}
+/* zwykła godzina: mała tarcza z sekundnikiem i żółte cyfry, żeby nie mylić z odliczaniem */
+function nyTime(at){const f=new Uint32Array(N),d=new Date(at),h=d.getHours(),m=d.getMinutes(),s=d.getSeconds(),l=timeCols(`${S.h24?h:h%12||12}:${String(m).padStart(2,'0')}`,'L'),w=17+l.length,x0=(W-w)>>1,cx=x0+6,cy=7;
+  for(let y=0;y<15;y++)for(let x=0;x<13;x++){const q=Math.hypot(x-6,y-cy);if(q>5.5&&q<6.5)f[y*W+x0+x]=XC.d}
+  const hand=(a,n,c)=>{for(let k=0;k<=n;k+=.5)xdot(f,cx+Math.sin(a*6.2832)*k,cy-Math.cos(a*6.2832)*k,c)};hand(s/60,4.4,XC.r);hand((h%12+m/60)/12,2.6,XC.w);hand(m/60,4.4,XC.w);put(f,l,x0+17,0xffe000);return f}
+function nyHour(rem,len){const fr=[];const stop=rem-len;while(rem>stop+5){const at=NY.T-rem,ms=Math.min(1000-(at%1000),rem-stop);fr.push({f:nyTime(at+1),ms});rem-=ms}return fr}
+/* zestaw: odliczanie, scenka, godzina, życzenie + zapas odliczania; start = ms do północy w chwili startu, tick = łączny czas zegara */
+function nyMix(start,A,tick){const out=[];let rem=start;const clk=ms=>{if(rem<1000)return;const s=nySegment(rem,Math.min(ms,rem-500),null);out.push(...s);rem-=span(s)},hour=ms=>{if(rem-ms<QUIET)return clk(ms);const s=nyHour(rem,ms);out.push(...s);rem-=span(s)},scene=fr=>{if(rem-span(fr)<QUIET)return;out.push(...fr);rem-=span(fr)};
+  clk(Math.round(tick/2));scene(A[0]);hour(Math.round(tick/2));scene(A[1]);const main=start-rem;clk(SPARE);return{frames:out,main}}
 async function nyPartSend(id){return queue(async()=>{if(!NY.on||NY.id!==id)return;if(!live())await connect();
   let A=[nyScene(),nyCard()],tick=24000;if(NY.after&&(NY.turn=!NY.turn)){const w=wishes();A=[fireworks(w.ms,w.at),nyScene()]}
   const t0=Date.now(),mk=plan=>{if(!NY.after)return nyMix(NY.T-plan-S.lat*1000,A,tick);const fr=A.flat();return{frames:[...fr,...nyIdle(60000)],main:span(fr)+4000}};
@@ -1207,8 +1212,8 @@ async function nyPartSend(id){return queue(async()=>{if(!NY.on||NY.id!==id)retur
   NY.seg={frames:m.frames,at:sentAt+S.lat*1000};NY.next=sentAt+m.main;NY.lead=need+build+3500})}
 async function nyParty(id,more){const mine=()=>NY.on&&NY.id===id;let n=0;while(mine()&&more()){try{await nyPartSend(id);n=0;if(mine())say(NY.after?'Świętujemy! Fajerwerki, życzenia i scenki lecą na zmianę.':'Odliczanie i scenki lecą na zmianę. Zostaw stronę otwartą.')}catch(e){log('Sylwester: '+(e.message||e));$('bar').style.width=0;if(!mine())return;say('Brak połączenia z panelem, próbuję ponownie…');NY.next=0;await sleep(Math.min(8000,2500*++n));continue}
   while(mine()&&Date.now()<NY.next-NY.lead)await sleep(300)}}
-/* podgląd bez panelu: chwila zegara, scenka, chwila zegara, życzenie… */
-function nyView(){const g=NY.pv;if(!g||Date.now()-g.at>=g.tot){const fr=[...nySegment(nyMid()-Date.now(),3000,null),...(NY.pt=!NY.pt)?nyScene():nyCard()];NY.pv={frames:fr,at:Date.now(),tot:span(fr)}}
+/* podgląd bez panelu: odliczanie, scenka, godzina, życzenie… */
+function nyView(){const g=NY.pv;if(!g||Date.now()-g.at>=g.tot){NY.pt=!NY.pt;NY.T=nyMid();const q=NY.T-Date.now(),fr=NY.pt?[...nySegment(q,3000,null),...nyScene()]:[...nyHour(q,3000),...nyCard()];NY.pv={frames:fr,at:Date.now(),tot:span(fr)}}
   const{frames,at}=NY.pv;if(still.matches)return frames.at(-1).f;let t=Date.now()-at,i=0;while(i<frames.length-1&&t>=frames[i].ms)t-=frames[i++].ms;return frames[i].f}
 setInterval(()=>{if(S.tab!=='ny'||NY.on||!S.nyx||NY.fire)return;const f=nyView();if(f!==show.frames[0].f){show={frames:[{f,ms:1000}],pal:[0]};fi=0;paint()}},50);
 
@@ -1596,7 +1601,7 @@ const bv=()=>$('briv').textContent=S.bri+'%';let bt;bv();slide('bri','bri',()=>{
 $('copy').onclick=async()=>{const t=navigator.userAgent+'\n'+logs.join('\n');try{await navigator.clipboard.writeText(t);$('copy').textContent='Skopiowano'}catch{$('copy').textContent='Zaznacz tekst poniżej i skopiuj'}setTimeout(()=>$('copy').textContent='Kopiuj dziennik',2500)};
 const warn=!navigator.bluetooth?'Ta przeglądarka nie łączy stron z Bluetooth. Użyj Chrome na Androidzie.':self!==top?'W tym oknie Bluetooth nie działa. Otwórz stronę bezpośrednio w Chrome.':'';
 if(warn){$('warn').hidden=false;$('warn').firstElementChild.textContent=warn}
-self.__test={quant,fireworks,wishes,nyIdle,NYSC,nyCard,nyMix,nyParty,nyScene,gif:()=>gif(show),show:()=>show,K,beatNow,find,timed,songFrames,S,NY,nyClock,timeFrame,WX,WK,TM,JB,jbReport,tmRead,FL:()=>FL,HX,VZ,VIZ,newEar,hearStep,demoStep,vzRun,cardOf,cardDraw,tagsOf,tidy,setFiles:l=>{vFiles=l;vNo=0},pngOf,barPack,AU:()=>AU,SCENE,card,hxBlock,span,guests,size:f=>gif(quant(f)).length,wkFrames,wkTime,wxPages,wxFrames,sunTimes,skyIcon,wxStop};
+self.__test={nyTime,quant,fireworks,wishes,nyIdle,NYSC,nyCard,nyMix,nyParty,nyScene,gif:()=>gif(show),show:()=>show,K,beatNow,find,timed,songFrames,S,NY,nyClock,timeFrame,WX,WK,TM,JB,jbReport,tmRead,FL:()=>FL,HX,VZ,VIZ,newEar,hearStep,demoStep,vzRun,cardOf,cardDraw,tagsOf,tidy,setFiles:l=>{vFiles=l;vNo=0},pngOf,barPack,AU:()=>AU,SCENE,card,hxBlock,span,guests,size:f=>gif(quant(f)).length,wkFrames,wkTime,wxPages,wxFrames,sunTimes,skyIcon,wxStop};
 spf();fit();zoom();tab(TABS.includes(S.tab)?S.tab:'text');requestAnimationFrame(tick);
 }
 </script>
