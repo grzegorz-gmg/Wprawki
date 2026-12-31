@@ -704,6 +704,8 @@ let root=null,saved=new Map,busy=Promise.resolve(),state='none',pend=0,prev=null
 const idb=(m,v)=>new Promise((ok,no)=>{try{const r=indexedDB.open('kronika',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onerror=()=>no(r.error);r.onsuccess=()=>{const s=r.result.transaction('k',m?'readwrite':'readonly').objectStore('k'),q=m?s.put(v,'dir'):s.get('dir');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}}catch(e){no(e)}});
 const sub=n=>root.getDirectoryHandle(n,{create:true});
 async function put(d,name,data){const h=await d.getFileHandle(name,{create:true}),w=await h.createWritable();await w.write(data);await w.close();return(await h.getFile()).lastModified}
+let nmR=null,nmP=null;
+const nm=()=>nmR===root&&nmP?nmP:(nmR=root,nmP=(async R=>{const d=await R.getDirectoryHandle('zdjecia',{create:true}),n='.nomedia',is=()=>d.getFileHandle(n).then(()=>1,e=>{if(e.name==='NotFoundError')return 0;throw e});if(await is())return;const K='kronika-nm',L=f=>{try{return f()}catch{}};if(L(()=>localStorage.getItem(K))===R.name)return;await d.getFileHandle(n,{create:true});if(!await is())L(()=>localStorage.setItem(K,R.name))})(root).catch(()=>{}));
 async function readFolder(){const n={title:'Kronika rodzinna',p:{},f:{},z:{},a:{},s:{},h:{}},m={},s=new Map,bn=[];let bad=0,dup=0;
  try{const h=await root.getFileHandle('kronika.json'),f=await h.getFile(),t=await f.text();const j=JSON.parse(t);n.title=j.title||n.title;n.colors=j.colors||{};n.imiona=j.imiona;if(j.kopia)n.kopia=j.kopia;if(j.miejsca)n.miejsca=j.miejsca;if(Array.isArray(j.wydarzenia))n.wydarzenia=j.wydarzenia;if(Array.isArray(j.sprawdzone))n.sprawdzone=j.sprawdzone;for(const k of['praca','laczone','scalone','klucze'])if(j[k])n[k]=j[k];s.set('kronika.json',{t,mod:f.lastModified})}catch{}
  for(const[k,dn]of Object.entries(DIRS)){const d=await sub(dn);const hs=[];for await(const h of d.values())if(h.kind==='file'&&!h.name.startsWith('.'))hs.push(h);
@@ -718,7 +720,7 @@ async function openFolder(h){enter('own');await busy;prev={root,saved,state};roo
   form('Pusty folder: '+h.name,`<p>Tu powstanie Twoja kronika. Każda osoba, związek i zdjęcie dostaną własny plik.</p><div class="pick" style="margin-top:16px"><button type="button" data-a="startempty">Zacznij od siebie<small>nowe, puste drzewo</small></button>${n?`<button type="button" data-a="startcopy">Zapisz tu otwarte drzewo<small>osoby: ${n}</small></button>`:'<button type="button" data-a="restore">Wczytaj kopię<small>plik .json pobrany wcześniej</small></button>'}</div>`);return}
  enter('own');use(r);state='ok';prev=null;dirty=false;keepDir();render({fit:1});toast('Wczytano osoby: '+Object.keys(db.p).length);badN=r.bn.sort().join();const bt=r.bad?`Nie da się odczytać plików: ${r.bn.slice(0,3).join(', ')}${r.bad>3?' i '+(r.bad-3)+' innych':''}. Reszta jest wczytana.`:r.dup?`Pominięte pliki: ${r.dup}. Sprawdź podfoldery, mogą to być kopie konfliktowe Dysku Google.`:'';if(bt)setTimeout(()=>toast(bt),r.bad?900:0)}
 let badN='';
-async function keepDir(){last=root;try{await idb(1,root)}catch{}}
+async function keepDir(){last=root;nm();try{await idb(1,root)}catch{}}
 let gap={p:0,z:0},gt;
 function gaps(){const m=new Set,a=x=>x&&!db.p[x]&&m.add(x);for(const f of Object.values(db.f)){f.partners.forEach(a);f.children.forEach(c=>a(c.id))}for(const z of Object.values(db.z))z.people.forEach(a);gap={p:m.size,z:Object.values(db.z).filter(z=>!media[z.file]).length};return gap.p+gap.z}
 const later=()=>{clearTimeout(gt);if(root&&(gap.p||gap.z))gt=setTimeout(recheck,12000)};
@@ -728,7 +730,7 @@ function sync(){if(space!=='own')return;if(!root&&db.praca){prSave();return}if(!
 async function doSync(D,M){const want=new Map([['kronika.json',{title:D.title,colors:D.colors,imiona:D.imiona,kopia:D.kopia,miejsca:D.miejsca,wydarzenia:D.wydarzenia,sprawdzone:D.sprawdzone,praca:D.praca,laczone:D.laczone,scalone:D.scalone,klucze:D.klucze}]]);for(const[k,dn]of Object.entries(DIRS))for(const o of Object.values(D[k]))want.set(dn+'/'+o.id+'.json',o);
  const split=k=>k.includes('/')?k.split('/'):[null,k];const stamp=today()+'_'+new Date().toTimeString().slice(0,8).replace(/:/g,'');
  const keep=async(n,t)=>put(await sub('kopie'),stamp+'_'+n,t);
- const files=await sub('zdjecia');for(const z of Object.values(D.z)){const m=M[z.file];if(m&&m.blob&&!m.h){await put(files,z.file,m.blob);m.h=await files.getFileHandle(z.file)}}
+ const files=await sub('zdjecia');await nm();for(const z of Object.values(D.z)){const m=M[z.file];if(m&&m.blob&&!m.h){await put(files,z.file,m.blob);m.h=await files.getFileHandle(z.file)}}
  for(const[k,o]of want){const t=JSON.stringify(o,null,2),s=saved.get(k);if(s?.t===t)continue;const[dn,n]=split(k),d=dn?await sub(dn):root;
   try{const f=await(await d.getFileHandle(n)).getFile();if(!s||f.lastModified!==s.mod){const x=await f.text();if(x!==s?.t&&x!==t)await keep(n,x)}}catch(e){if(e.name!=='NotFoundError')throw e}
   saved.set(k,{t,mod:await put(d,n,t)})}
